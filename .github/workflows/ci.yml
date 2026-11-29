@@ -38,9 +38,10 @@ jobs:
           cache: npm
           cache-dependency-path: ui/package-lock.json
       - run: npm ci
+      - run: npm run lint
       - run: npm run build
       - name: Test (jsdom project; vision needs a desktop browser)
-        run: npm test -- --project app
+        run: npm test -- --project app --coverage
 
   proposal:
     name: proposal (typst compile)
