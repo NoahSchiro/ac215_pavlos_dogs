@@ -25,7 +25,7 @@ jobs:
       - run: uv run pytest --cov=. --cov-fail-under=70
 
   ui:
-    name: ui (build + lint + test)
+    name: ui (build + test)
     runs-on: ubuntu-latest
     defaults:
       run:
