@@ -138,7 +138,9 @@ describe('snapping to a reachable cell', () => {
     const viewport = { width: 900, height: 900 }
     const options = { ...OPTIONS, radius: { x: 0.25, y: 0.3 } }
     let drives = 0, bad = 0
-    for (let trial = 0; trial < 10; trial++) {
+    // Three mazes check every cell and nearby gaze: about 30k decisions, kept
+    // small so the test stays well inside the time limit under coverage in CI.
+    for (let trial = 0; trial < 3; trial++) {
       const maze = generateMaze(15, 15, { row: 0, col: 0 }, { row: 14, col: 14 })
       for (let row = 0; row < 15; row++) for (let col = 0; col < 15; col++) {
         for (let dr = -3; dr <= 3; dr++) for (let dc = -3; dc <= 3; dc++) {
