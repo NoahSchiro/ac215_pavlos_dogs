@@ -42,6 +42,8 @@ DATA_BUCKET="ac215-508601-gaze-data"
 DATA_ROOT="/MPIIFaceGaze/"
 
 RESULTS_BUCKET="$PROJECT_ID-gaze-results"
+# Must be Public, CORS-enabled bucket browsers fetch the model from.
+MODELS_BUCKET="${MODELS_BUCKET:-$PROJECT_ID-gaze-models}"
 IMAGE="$REGION-docker.pkg.dev/$PROJECT_ID/gaze/gaze-model"
 JOB_NAME="gaze-train"
 SA_EMAIL="gaze-train@$PROJECT_ID.iam.gserviceaccount.com"
@@ -78,4 +80,21 @@ echo "Running job..."
 gcloud run jobs execute "$JOB_NAME" --region "$REGION" --wait
 
 echo "checkpoints in gs://$RESULTS_BUCKET:"
-gcloud storage ls "gs://$RESULTS_BUCKET/checkpoints/"
+gcloud storage ls "gs://$RESULTS_BUCKET/"
+
+# Publish where the UI's browser fetches the model from.
+if ! gcloud storage buckets describe "gs://$MODELS_BUCKET" --project "$PROJECT_ID" >/dev/null 2>&1; then
+  echo "missing gs://$MODELS_BUCKET (must be public with CORS); see deploy/setup-gcp.sh" >&2
+  exit 1
+fi
+
+RUN="$(gcloud storage ls "gs://$RESULTS_BUCKET/" | grep '/$' | sort | tail -1)"
+MODEL_URL="https://storage.googleapis.com/$MODELS_BUCKET/models/latest/gazenet.onnx"
+
+echo "publishing $RUN/best.onnx to $MODEL_URL"
+gcloud storage cp --cache-control "public, max-age=300" \
+  "$RUN/best.onnx" "gs://$MODELS_BUCKET/models/latest/gazenet.onnx"
+gcloud storage cp --cache-control "public, max-age=300" \
+  "$RUN/best_metrics.json" "gs://$MODELS_BUCKET/models/latest/metrics.json"
+
+echo "MODEL_URL=$MODEL_URL"

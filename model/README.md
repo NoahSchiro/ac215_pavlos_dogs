@@ -155,6 +155,9 @@ subsequent training runs with:
 ./deploy.sh
 ```
 
+A run finishes by copying its best model to `models/latest/gazenet.onnx` in
+the public models bucket the browser fetches from.
+
 ### Layout
 
 | Module | Role |
