@@ -24,6 +24,8 @@ interface MazeFramePrediction {
   status?: string
 }
 
+const onScreen = (v: number) => Math.min(1, Math.max(0, v))
+
 /** Predict one gameplay frame. Aborted work must not advance the filter. */
 export async function predictMazeFrame({
   video, canvas, landmarker, model, stream, calibration, filter, signal,
@@ -48,7 +50,9 @@ export async function predictMazeFrame({
     const point = prepared ? smoothed : null
     return {
       point,
-      direction: point ? gazeToDirection(point.x, point.y) : null,
+      // Screen-centre steering (race mode) reads gaze past an edge as at the
+      // edge; gazeToDirection would ignore it.
+      direction: point ? gazeToDirection(onScreen(point.x), onScreen(point.y)) : null,
       status: !prepared ? 'Tracking paused: invalid prediction or correction'
         : prepared.calibrated ? 'Tracking gaze with your calibration'
         : calibration ? 'Tracking gaze without calibration. Verify saved camera or recalibrate.'
