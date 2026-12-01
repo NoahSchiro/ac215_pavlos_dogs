@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { TEST_CAMERA, testSession } from '../calibration/fixtures/testSession'
 import * as ridge from '../calibration/ridge'
 import type { CalibrationSession } from '../calibration/record'
+import { GAZE_VERTICAL_OFFSET } from '../config'
 import { gazeToDirection, prepareGameplayGaze } from './gazeDirection'
 
 const dimensions = { cols: 640, rows: 480 }
@@ -47,6 +48,24 @@ test('clamps finite corrected coordinates at the gameplay boundary', () => {
     ...adjusted.record.calibration, fit: { weight: [[1, 0], [0, 1]] as const, intercept: [0.6, 0] as const, lambda: 0.1 },
   } } }
   expect(prepareGameplayGaze({ x: 0.5, y: 0.5 }, slightly, TEST_CAMERA, dimensions, 0.3)!.point.x).toBeCloseTo(1.1, 12)
+})
+
+test('adds the vertical offset to calibrated y only, before the clamp', () => {
+  const session = testSession()
+  const raw = { x: 0.2, y: 0.5 }
+  const plain = prepareGameplayGaze(raw, session, TEST_CAMERA, dimensions, 0.3, 0)!
+  const shifted = prepareGameplayGaze(raw, session, TEST_CAMERA, dimensions, 0.3, 0.13)!
+  expect(shifted.calibrated).toBe(true)
+  expect(shifted.point.x).toBe(plain.point.x)
+  expect(shifted.point.y).toBeCloseTo(plain.point.y + 0.13, 12)
+  // Defaults to the configured offset.
+  expect(prepareGameplayGaze(raw, session, TEST_CAMERA, dimensions, 0.3)).toEqual(
+    prepareGameplayGaze(raw, session, TEST_CAMERA, dimensions, 0.3, GAZE_VERTICAL_OFFSET))
+  const low = { ...session, record: { ...session.record, calibration: {
+    ...session.record.calibration, fit: { weight: [[1, 0], [0, 1]] as const, intercept: [0, 0.75] as const, lambda: 0.1 },
+  } } }
+  expect(prepareGameplayGaze({ x: 0.5, y: 0.5 }, low, TEST_CAMERA, dimensions, 0.3, 0.13)!.point.y).toBe(1.3)
+  expect(prepareGameplayGaze(raw, null, TEST_CAMERA, dimensions, 0.3, 0.13)).toEqual({ point: raw, calibrated: false })
 })
 
 test.each([{ x: NaN, y: 0.5 }, { x: 0.5, y: Infinity }])('rejects non-finite raw output: %j', (point) => {

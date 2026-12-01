@@ -3,7 +3,7 @@ import type { CaptureCamera } from '../vision/camera'
 import type { CalibrationSession } from '../calibration/record'
 import { applyCalibration } from '../calibration/ridge'
 import type { ScreenFraction } from '../vision/model'
-import { GAZE_CENTER_MIN, GAZE_CENTER_MAX } from '../config'
+import { GAZE_CENTER_MIN, GAZE_CENTER_MAX, GAZE_VERTICAL_OFFSET } from '../config'
 
 export type Direction = 'up' | 'down' | 'left' | 'right'
 
@@ -25,6 +25,8 @@ export function prepareGameplayGaze(
   image: { cols: number; rows: number },
   /** Corrected points are clamped to [-margin, 1 + margin]. */
   margin = 0,
+  /** Added to the corrected y before the clamp; ignored without calibration. */
+  verticalOffset = GAZE_VERTICAL_OFFSET,
 ): { point: ScreenFraction; calibrated: boolean } | null {
   if (!Number.isFinite(raw.x) || !Number.isFinite(raw.y)) return null
   if (!calibrationMatchesFrame(session, camera, image)) return { point: raw, calibrated: false }
@@ -32,6 +34,6 @@ export function prepareGameplayGaze(
     const point = applyCalibration(raw, session!.record.calibration.fit)
     if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return null
     const clamp = (v: number) => Math.max(0 - margin, Math.min(1 + margin, v))
-    return { calibrated: true, point: { x: clamp(point.x), y: clamp(point.y) } }
+    return { calibrated: true, point: { x: clamp(point.x), y: clamp(point.y + verticalOffset) } }
   } catch { return null }
 }
