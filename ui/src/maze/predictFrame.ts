@@ -19,9 +19,12 @@ interface MazeFrameInput {
 
 interface MazeFramePrediction {
   point: ScreenFraction | null
+  /** Legacy screen-centre direction; the solo maze steers from `point` instead. */
   direction: Direction | null
   status?: string
 }
+
+const onScreen = (v: number) => Math.min(1, Math.max(0, v))
 
 /** Predict one gameplay frame. Aborted work must not advance the filter. */
 export async function predictMazeFrame({
@@ -40,13 +43,16 @@ export async function predictMazeFrame({
         ...(raw === null ? {} : { status: `Tracking paused: ${raw}` }) }
     }
 
-    const prepared = prepareGameplayGaze(raw, calibration, captureCameraSettings(stream), image)
+    const prepared = prepareGameplayGaze(
+      raw, calibration, captureCameraSettings(stream), image, filter.options.margin)
     const smoothed = filter.update(prepared?.point ?? null, now)
     // Advance the filter on invalid frames without displaying or using stale estimates.
     const point = prepared ? smoothed : null
     return {
       point,
-      direction: point ? gazeToDirection(point.x, point.y) : null,
+      // Screen-centre steering (race mode) reads gaze past an edge as at the
+      // edge; gazeToDirection would ignore it.
+      direction: point ? gazeToDirection(onScreen(point.x), onScreen(point.y)) : null,
       status: !prepared ? 'Tracking paused: invalid prediction or correction'
         : prepared.calibrated ? 'Tracking gaze with your calibration'
         : calibration ? 'Tracking gaze without calibration. Verify saved camera or recalibrate.'
