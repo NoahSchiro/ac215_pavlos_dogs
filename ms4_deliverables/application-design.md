@@ -1,6 +1,6 @@
 # Gaze Maze · Application Design
 
-**Implementation reference.** This document describes the code merged into `master` at [`381ebed`](https://github.com/NoahSchiro/ac215_pavlos_dogs/commit/381ebed6ee60c5fd103314bb89f8389fe3e25244), checked on November 30, 2026.
+This design describes the [December 1 MS4 implementation](https://github.com/NoahSchiro/ac215_pavlos_dogs/commit/aa068932f0719f41633d52d8bd4188a7917755a3).
 
 Gaze Maze lets players guide Pavlos toward a piece of cheese using gaze or arrow keys. Players can solve a maze solo or race a friend on a shared board. The browser runs the gaze model on webcam frames and can personalize its predictions with a short calibration. The race server validates direction commands, synchronizes both boards and decides the winner.
 
@@ -31,20 +31,25 @@ The implemented game replaces the ball with Pavlos, gives the destination a visi
 | Screen | What the player does | What the application shows or does |
 | --- | --- | --- |
 | Home | Selects **Calibration** and grants camera access. | The calibration screen reports camera readiness. If access fails, the player can retry or return home. |
-| Calibration | Selects **Begin**, looks at each of nine targets, and presses Space at each target. | The screen enters full screen when available. Each capture collects three frames paired with a known screen position. Escape cancels the session. |
-| Home, after capture | Waits for **Calibration ready**. | The home screen shows processing progress while the browser predicts gaze for the samples, fits a ridge correction and saves it locally. The player can optionally select **Validate calibration** for a four-point accuracy check. |
-| Maze | Selects **Maze → Single player**, waits for camera readiness, then selects **Start game**. | A status line reports model loading and tracking. A crosshair shows the estimated gaze point. Looking outside the central zone selects a direction. Walls constrain movement. |
+| Calibration | Selects **Begin**, looks at each of nine targets, and presses Space at each target. | The screen enters full screen when available. A prompt under each target asks for Space. Each capture collects three frames paired with a known screen position. Escape cancels the session. |
+| Home, after capture | Waits for **Calibration ready**. | The home screen shows processing progress while the browser predicts gaze for the samples, fits a ridge correction and saves it locally. The player can optionally select **Validate calibration** for a four-point accuracy check, which reports the remaining error by direction and at each target. |
+| Maze | Selects **Maze → Single player**, waits for camera readiness, then selects **Start game**. | A status line reports model loading and tracking. A crosshair shows the estimated gaze point. A dashed outline around Pavlos marks the drive area. Looking at a spot inside it sends Pavlos toward the nearest cell he can reach. A held stare in the dotted ring just outside it pulls him toward that spot. Looking further away moves nothing, so the player can scan the maze. |
+| Recenter | During solo play, wait for the gaze crosshair to appear. Look at **Look here to recenter** for about 1.6 seconds, click the strip, or press **R**. Then look steadily at Pavlos. | Pavlos holds still and a progress ring fills around him. **Done ✓** confirms that the correction has been applied. If steering appears stuck, **Stuck? Look at Recenter →** invites the player to start the same process. |
 | Victory | Reaches the cheese and selects **Try Another Maze**. | The game displays **You found the cheese!** and offers another board. |
 
 **Direct play and recovery.** A player can go directly from **Home → Maze → Single player → Start game**. The status line indicates whether a personal correction is active. After a page reload, **Verify saved camera** enables reuse of a compatible calibration. If the player resizes the calibrated window, gaze control pauses and the crosshair disappears. Restoring the original size and full-screen mode lets tracking resume. Arrow keys also control movement. [UI guide](../ui/README.md) · [Screen transitions](../ui/src/App.tsx) · [Maze controls and victory state](../ui/src/maze/Maze.tsx)
 
-![The first of nine calibration targets with the Space and Escape instructions](assets/ms4-calibration.png)
+![Point 1 of 9 with the Space prompt directly below the cyan calibration target](assets/ms4-calibration.png)
 
-*Figure 4. The first calibration target. Space captures three frames at the marked position.*
+*Figure 4. At point 1 of 9, the prompt below the target tells the player where to look and when to press Space.*
 
-![Solo maze with Pavlos in the upper-left and the cheese in the lower-right while the gaze model loads](assets/ms4-solo.png)
+![Calibrated gaze tracking in the solo maze, with a crosshair over Pavlos and the Recenter strip on the right](assets/ms4-solo.png)
 
-*Figure 5. The solo board appears while the model loads. The status line shows tracking progress.*
+*Figure 5. The game reports “Tracking gaze with your calibration.” The dashed outline marks the drive area around Pavlos, and the Recenter strip is visible on the right.*
+
+![An orange progress ring around Pavlos and the prompt “Now stare at Pavlos” on the right](assets/ms4-recenter.png)
+
+*Figure 6. The strip reads “Now stare at Pavlos.” The orange ring shows progress while the player keeps looking at him.*
 
 ### Race a friend
 
@@ -52,43 +57,43 @@ The implemented game replaces the ball with Pavlos, gives the destination a visi
 | --- | --- | --- |
 | Race lobby | The host chooses **Maze → Race a friend → Create race**. | A four-letter code appears. The host waits while the browser prepares camera tracking. |
 | Join | The guest opens **Maze → Race a friend**, enters the code and selects **Join**. | Each client receives the same maze. The race starts when the guest connects. |
-| Active race | Both players steer by gaze or arrow keys. | The board shows Pavlos and the opponent as a faded marker. Both clients render the positions sent by the server. |
+| Active race | Both players steer by gaze or arrow keys. In a race, looking toward an edge of the screen moves Pavlos in that direction. | The board shows Pavlos and the opponent as a faded marker. Both clients render the positions sent by the server. |
 | Result | One player reaches the cheese. | Both clients display the outcome. An opponent leaving or a lost connection produces a status message. |
 
-Creating or joining a race requests full screen. If a verified calibration is active and the viewport no longer matches, gaze control pauses and arrow keys remain available. [Race screen](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/ui/src/race/RaceScreen.tsx) · [Race tracking hook](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/ui/src/gaze/useGazeTracking.ts)
+Creating or joining a race requests full screen. If a verified calibration is active and the viewport no longer matches, gaze control pauses and arrow keys remain available. [Race screen](../ui/src/race/RaceScreen.tsx) · [Race tracking hook](../ui/src/gaze/useGazeTracking.ts)
 
 ![The host's race lobby shows a four-letter code and waits for a second player](assets/ms4-race-lobby.png)
 
-*Figure 6. The host shares the room code with the guest.*
+*Figure 7. The host shares the room code with the guest.*
 
 ![An active race showing Pavlos and the faded opponent marker in adjacent cells](assets/ms4-race-active.png)
 
-*Figure 7. The shared board after a keyboard move. The host and guest both received the same position update.*
+*Figure 8. The shared board after a keyboard move. The host and guest both received the same position update.*
 
-Figures 3–7 were captured from `381ebed` in local Chrome with a simulated camera. The race walkthrough verified room creation and WebSocket synchronization using a keyboard move.
+Figures 4–6 were captured during local webcam gameplay and calibration on December 1, 2026. Figures 3, 7 and 8 were captured in local Chrome on the [November 30 walkthrough build](https://github.com/NoahSchiro/ac215_pavlos_dogs/commit/381ebed6ee60c5fd103314bb89f8389fe3e25244) with a simulated camera. The race walkthrough verified room creation and WebSocket synchronization using a keyboard move.
 
 ## 2. Solution architecture
 
 Offline training produces a reusable ONNX model. During play, nginx serves the application and configuration. Each browser loads the model, runs inference and applies any compatible personal correction. Solo games keep board state in the browser. In a race, two browsers connect to one FastAPI service that owns the shared state.
 
 ```mermaid
-flowchart LR
+flowchart TB
     D[Training datasets] --> T[Python training job]
-    T -->|Export GazeNet| M[ONNX model file]
-    M -->|Publish| H[Model host: UI server or Cloud Storage]
-    N[nginx UI server] -->|App bundle and runtime config| B[Player browser]
+    T -->|Exports ONNX model| H[Model host<br/>UI server or Cloud Storage]
+    N[nginx UI server]
+    X[Third-party hosts<br/>jsDelivr, Google model storage]
     H -->|Model bytes| B
-    X[jsDelivr and Google model storage] -->|WebAssembly runtimes and face landmarker| B
-    C[Webcam] -->|Video frames| B
-    B -->|Create room and send moves| R[FastAPI race service]
-    R -->|Maze and shared state| B
-    P[Opponent browser] <-->|WebSocket moves and state| R
-    B <-->|Personal correction| I[(Browser IndexedDB)]
-    B -->|Optional aggregate telemetry| N
-    N -->|Structured telemetry logs on Cloud Run| L[Cloud Logging]
+    N -->|App bundle and config| B
+    X -->|WASM runtimes, face landmarker| B
+    B[Player browser<br/>webcam, inference, calibration, game]
+    B <-->|Rooms, moves and state| R[FastAPI race service]
+    P[Opponent browser] <-->|Moves and state| R
+    B -.->|Aggregate telemetry| N
 ```
 
-For local play, `docker compose up --build ui race-server` serves the UI at `http://localhost:8080` and the race API at `http://localhost:8000`. The training container runs separately from gameplay. The cloud deployment configuration supports serving the UI on Cloud Run, hosting weights in Cloud Storage and pointing the browser at a configured race service. Each race lives in one server process, so both players must reach the same instance. [Compose services](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/docker-compose.yml) · [Race server deployment](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/race_server/README.md) · [UI deployment](../deploy/README.md)
+The player browser reads frames from the webcam and keeps the personal correction in IndexedDB. On Cloud Run, the telemetry lines that nginx logs go to Cloud Logging.
+
+For local play, `docker compose up --build ui race-server` serves the UI at `http://localhost:8080` and the race API at `http://localhost:8000`. The training container runs separately from gameplay. The cloud deployment configuration supports serving the UI on Cloud Run, hosting weights in Cloud Storage and pointing the browser at a configured race service. Each race lives in one server process, so both players must reach the same instance. [Compose services](../docker-compose.yml) · [Race server deployment](../race_server/README.md) · [UI deployment](../deploy/README.md)
 
 The browser fetches the ONNX Runtime Web and MediaPipe WebAssembly runtimes from jsDelivr and the face landmarker weights from Google's public model storage. OpenCV is part of the app bundle. Webcam frames and coordinates stay on the device. When enabled, telemetry sends aggregate tracking outcomes and timings to nginx, which writes structured logs. [Landmarker loader](../ui/src/vision/utils.ts) · [ONNX Runtime loader](../ui/src/vision/model.ts) · [Telemetry implementation](../ui/src/telemetry.ts)
 
@@ -101,41 +106,44 @@ The browser fetches the ONNX Runtime Web and MediaPipe WebAssembly runtimes from
 | Acquire and preprocess frames | The camera hook manages the media stream. A canvas converts a gameplay frame to RGB. MediaPipe facial landmarks and OpenCV-based geometry support face and eye cropping. Normalization matches the training pipeline. |
 | Run inference | ONNX Runtime Web uses its WebAssembly backend. The loader validates the model's input and output names and shares a model session across calls. A failed load clears the cached promise so a later attempt can retry. |
 | Personalize predictions | Ridge regression fits the relationship between predicted gaze and known target positions. IndexedDB holds the fitted correction and compatibility information. Captured calibration images are released after processing. |
-| Translate gaze into movement | The browser applies a compatible correction and then a Kalman filter. It uses the smoothed point for the crosshair and movement. The center zone yields no direction. Outside it, the dominant axis determines the direction. |
-| Coordinate a race | FastAPI exposes HTTP routes for room creation and inspection. A WebSocket per player carries moves and state. The server generates the maze, holds rooms in memory, enforces walls and move timing, and decides the winner. It discards stale unjoined rooms during room creation and caps the number of rooms. |
+| Smooth the gaze point | The browser applies a compatible calibration and then a Kalman filter. Solo play adds any recenter correction. The crosshair and movement use the resulting point. |
+| Steer in solo play | The point is measured from Pavlos. Inside the drive ellipse around him it snaps to the nearest cell he can reach through open walls, and he follows the shortest path there. In the pull ring around the ellipse only a 0.6-second stare moves him. Further out nothing moves. The solo board is 9 rows by 13 columns so that each cell is larger than typical gaze error. |
+| Recover from drift | Recentering compares the median of five predictions with Pavlos's known position while the player stares at him. The shift is kept as an anchor that applies in full at that spot and fades with distance, with a floor so part of it applies everywhere. The browser keeps up to four anchors and caps the total shift. A stuck detector only suggests recentering. |
+| Steer in a race | The point is measured from the screen centre. The middle zone yields no direction. Outside it, the dominant axis determines the direction sent to the server. |
+| Coordinate a race | FastAPI exposes HTTP routes for room creation and inspection. A WebSocket per player carries moves and state. The server generates a 15 by 15 maze, holds rooms in memory, enforces walls and move timing, and decides the winner. It discards stale unjoined rooms during room creation and caps the number of rooms. |
 
-The browser and Python implementations share a preprocessing contract across languages. Fixture-based parity tests compare browser preprocessing and model results with reference outputs. These checks matter because a crop or normalization mismatch can change the predicted gaze even when the exported weights load successfully. [Vision parity tests](../ui/src/vision/parity.test.ts) · [Model tests](../ui/src/vision/model.test.ts) · [Gameplay direction logic](../ui/src/maze/gazeDirection.ts)
+The browser and Python implementations share a preprocessing contract across languages. Fixture-based parity tests compare browser preprocessing and model results with reference outputs. These checks matter because a crop or normalization mismatch can change the predicted gaze even when the exported weights load successfully. [Vision parity tests](../ui/src/vision/parity.test.ts) · [Model tests](../ui/src/vision/model.test.ts) · [Solo drive logic](../ui/src/maze/driveAssist.ts) · [Recentering](../ui/src/maze/recenter.ts) · [Race direction logic](../ui/src/maze/gazeDirection.ts) · [Game settings](../ui/src/config.ts)
 
 ## 4. End-to-end data flow
 
+Training produces an ONNX file. When the browser initializes inference, it reads the model address from the UI server and downloads the weights from that address.
+
 ```mermaid
-flowchart TD
-    subgraph Train[Offline training]
-        A[Labeled gaze samples] --> B[Dataset adapter and preprocessing]
-        B --> C[Face and eye tensors with gaze labels]
-        C --> D[Train and evaluate GazeNet]
-        D --> E[Export ONNX model]
-    end
-    subgraph Serve[HTTP delivery]
-        F[Runtime configuration] -->|modelUrl| G[Browser model loader]
-        E --> H[Model host]
-        H -->|ONNX bytes| G
-    end
-    subgraph Play[Browser gameplay]
-        V[Webcam RGB frame] --> P[Landmarks, pose checks and crops]
-        P -->|Valid face and eye tensors| R[ONNX inference]
-        P -->|Unusable frame| X[Pause gaze input for this frame]
-        G -->|Loaded session| R
-        R --> S[Normalized screen x and y]
-        S --> K[Apply compatible calibration and smooth]
-        K --> U[Render crosshair and choose a direction]
-        U --> B1[Apply solo maze rules and render]
-        U -->|Race direction command| W[WebSocket client]
-        Q[Keyboard input in race] --> W
-        B2[Race clients render positions]
-    end
-    W -->|Move message| A1[FastAPI validates move and updates room]
-    A1 -->|Shared state over WebSocket| B2
+flowchart LR
+    A[Labeled gaze<br/>samples] --> B[Dataset adapter<br/>and preprocessing]
+    B --> C[Train, evaluate<br/>and export GazeNet]
+    C --> H[Model host<br/>ONNX file]
+    F[UI server<br/>/config.json] -->|modelUrl| G[Browser<br/>model loader]
+    G -->|GET configured URL| H
+    H -->|ONNX model bytes| G
+```
+
+The second runs in the browser for every webcam frame and continues through the race API when two players share a board.
+
+```mermaid
+flowchart TB
+    V[Webcam RGB frame] --> P[Landmarks, pose checks and crops]
+    P -->|Face and eye tensors| R[ONNX inference<br/>with the loaded model]
+    P -.->|Unusable frame| X[No gaze input<br/>for this frame]
+    R -->|Screen x and y| K[Calibrate and smooth]
+    K -->|Solo| S1[Add recenter correction and<br/>pick a reachable cell near Pavlos]
+    K -->|Race| S2[Map gaze to a direction]
+    S2 --> CMD[Race movement command]
+    KEY[Arrow key] --> CMD
+    KEY -->|Solo| M1
+    S1 --> M1[Local maze moves Pavlos<br/>and renders]
+    CMD -->|move over WebSocket| A1[FastAPI validates the move<br/>and updates the room]
+    A1 -->|state over WebSocket| M2[Both browsers<br/>render positions]
 ```
 
 The repository contains adapters for MPIIFaceGaze and GazeCapture. The local training service shown in Compose unpacks MPIIFaceGaze. For a live frame, the model receives three float32 tensors named `face`, `left_eye` and `right_eye`. Its `prediction` output has shape `[1, 2]` for a single frame, representing horizontal and vertical screen fractions. A frame with no detected face yields a tracking status and no direction. Model delivery crosses the HTTP boundary once per loaded session; frame predictions return directly to the frontend in memory. [Dataset adapters](../model/src/data/) · [Model export](../model/src/training/export.py) · [Browser inference](../ui/src/vision/model.ts)
@@ -144,43 +152,39 @@ The repository contains adapters for MPIIFaceGaze and GazeCapture. The local tra
 
 ### Start a solo maze and steer
 
-This sequence follows a player starting from a fresh page. A saved, verified correction can be applied during the frame loop. If calibration already loaded the model on this page, gameplay reuses that session.
+This sequence follows a player starting from a fresh page. "Web hosts" stands for three sources: nginx serves the app and `/config.json`, the configured model host serves the ONNX model at `modelUrl`, and the third-party hosts serve the WebAssembly runtimes and face landmarker. A saved, verified calibration can be applied during the frame loop. If calibration already loaded the model on this page, gameplay reuses that session.
 
 ```mermaid
 sequenceDiagram
     actor Player
     participant UI as Browser UI
-    participant Web as nginx
-    participant Host as Configured model host
-    participant Camera as Webcam
-    participant Vision as Browser vision runtime
-    participant CDN as Third-party hosts
+    participant Vision as Vision runtime
+    participant Net as Web hosts
     Player->>UI: Open Gaze Maze
-    UI->>Web: GET / and GET /config.json
-    Web-->>UI: App and runtime settings
-    Player->>UI: Select Maze, choose Single player and allow camera access
-    UI->>Camera: Request video stream
-    Camera-->>UI: Stream ready
-    Player->>UI: Select Start game
-    UI->>Vision: Initialize landmarker and gaze model
-    opt Runtimes not yet loaded on this page
-        Vision->>CDN: GET WebAssembly runtimes and face landmarker
-        CDN-->>Vision: Runtime and landmarker files
-    end
-    opt Model session needs loading
-        Vision->>Host: GET modelUrl
-        Host-->>Vision: ONNX model bytes
+    UI->>Net: GET / and /config.json
+    Net-->>UI: App and settings
+    Player->>UI: Maze, Single player, allow camera
+    Player->>UI: Start game
+    UI->>Vision: Load landmarker and model
+    opt Not yet loaded on this page
+        Vision->>Net: GET runtimes and models
+        Net-->>Vision: WASM, landmarker, ONNX
     end
     loop While tracking is active
-        Camera-->>UI: Video frame
-        UI->>Vision: Predict gaze from RGB frame
+        UI->>Vision: Predict gaze from frame
         alt Usable prediction
-            Vision-->>UI: Normalized x and y
-            UI->>UI: Apply compatible correction and smooth point
-            UI-->>Player: Show crosshair and move if direction and walls allow
+            Vision-->>UI: Screen x and y
+            UI->>UI: Calibrate, smooth, add recenter correction
+            UI->>UI: Pick a reachable cell near Pavlos
+            UI-->>Player: Crosshair moves, Pavlos steps
         else Frame rejected
             Vision-->>UI: Drop reason
-            UI-->>Player: Show tracking status and clear gaze input
+            UI-->>Player: Tracking status, Pavlos holds still
+        end
+        opt Player activates Recenter by gaze, click or R
+            UI-->>Player: Pavlos says Stare at me
+            Player->>UI: Hold gaze on Pavlos
+            UI->>UI: Measure and store the gaze offset
         end
     end
 ```
@@ -218,7 +222,7 @@ sequenceDiagram
     end
 ```
 
-[Race screen](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/ui/src/race/RaceScreen.tsx) · [FastAPI HTTP and WebSocket handlers](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/race_server/app/main.py)
+[Race screen](../ui/src/race/RaceScreen.tsx) · [FastAPI HTTP and WebSocket handlers](../race_server/app/main.py)
 
 ## 6. API and runtime contracts
 
@@ -228,16 +232,28 @@ The UI server delivers the app, its configuration and optional telemetry. The lo
 
 | Caller and purpose | Method and resource | Request | Response |
 | --- | --- | --- | --- |
-| Browser loads runtime settings | `GET /config.json` | Empty body | `200` JSON. The local Compose container returns `{"modelUrl":"/models/gazenet.onnx","telemetry":"true","appVersion":"dev","raceServerUrl":""}`. The browser parses the telemetry flag. An empty race server URL falls back to `http://localhost:8000` with the default build. |
+| Browser loads runtime settings | `GET /config.json` | Empty body | `200` JSON with `modelUrl`, `telemetry`, `appVersion` and `raceServerUrl`. The browser parses the telemetry flag. An empty race server URL falls back to `http://localhost:8000` with the default build. |
 | Browser loads model | `GET {modelUrl}` | Empty body. The default path is `/models/gazenet.onnx`. | Binary ONNX weights on success. A missing local file returns `404`; a model-load failure surfaces in the UI. |
 | Health probe checks serving process | `GET /healthz` | Empty body | `200 text/plain` with `ok` followed by a newline. |
-| Browser reports telemetry when enabled | `POST /t` | Query fields identify the event, page session, model and app version. Example: `/t?v=1&ev=start&sid=example&model=bundled&app=dev`. A frame summary also carries counts, rates and latency. | `204` with an empty body. nginx writes a structured log entry. |
+| Browser reports telemetry when enabled | `POST /t` | Query fields identify the event, page session, model and app version. A frame summary also carries counts, rates and latency. | `204` with an empty body. nginx writes a structured log entry. |
 
-**Inference contract.** The browser calls `predictGaze(landmarker, model, image, intrinsics)`. A successful call resolves to a screen fraction such as `{"x":0.72,"y":0.48}`. A rejected frame resolves to a reason such as `face_not_detected`. The gameplay caller uses that result to pause tracking for the frame. These calls run locally throughout play. [HTTP handlers](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/ui/nginx/default.conf.template) · [Configuration parser](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/ui/src/config.ts) · [Model interface](../ui/src/vision/model.ts)
+The local Compose container returns this configuration:
+
+```json
+{"modelUrl":"/models/gazenet.onnx","telemetry":"true","appVersion":"dev","raceServerUrl":""}
+```
+
+A telemetry beacon for the start of a session looks like this:
+
+```text
+POST /t?v=1&ev=start&sid=example&model=bundled&app=dev
+```
+
+**Inference contract.** The browser calls `predictGaze(landmarker, model, image, intrinsics)`. A successful call resolves to a screen fraction such as `{"x":0.72,"y":0.48}`. A rejected frame resolves to a reason such as `face_not_detected`. The gameplay caller uses that result to pause tracking for the frame. These calls run locally throughout play. [HTTP handlers](../ui/nginx/default.conf.template) · [Configuration parser](../ui/src/config.ts) · [Model interface](../ui/src/vision/model.ts)
 
 ### Race server
 
-The local race service is on port 8000. The browser uses `raceServerUrl` for HTTP requests and derives `ws://` or `wss://` for the room connection. FastAPI exposes interactive HTTP documentation at `/docs`. The race service is the project's TF-approved backend for the browser-based gaze design. [Race server README](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/race_server/README.md)
+The local race service is on port 8000. The browser uses `raceServerUrl` for HTTP requests and derives `ws://` or `wss://` for the room connection. FastAPI exposes interactive HTTP documentation at `/docs`. The race service is the project's TF-approved backend for the browser-based gaze design. [Race server README](../race_server/README.md)
 
 | Method and path | Request | Response |
 | --- | --- | --- |
@@ -249,27 +265,33 @@ The local race service is on port 8000. The browser uses `raceServerUrl` for HTT
 | WebSocket message from server | Fields and behavior |
 | --- | --- |
 | `welcome` | `player` is the assigned ID. `maze` contains `rows`, `cols`, `walls`, `start` and `cheese`. |
-| `state` | `started`, `players` (player IDs mapped to cell coordinates) and `winner`. Example: `{"type":"state","started":true,"players":{"1":{"row":0,"col":1},"2":{"row":0,"col":0}},"winner":null}`. |
+| `state` | `started`, `players` (player IDs mapped to cell coordinates) and `winner`. An example follows the table. |
 | `rejected` | `reason` describes an invalid or disallowed move, such as `wall` or `too_fast`. The connection stays open. |
 | `opponent_left` | Reports the other player's disconnect. |
 | `error` | `reason` is `room_not_found`, `room_full` or `race_started`. The server closes with `4404` for an unknown room and `4409` for a full or started race. |
 
-[Server handlers](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/race_server/app/main.py) · [TypeScript message contract](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/ui/src/race/raceClient.ts)
+A `state` message during a race:
+
+```json
+{
+  "type": "state",
+  "started": true,
+  "players": {"1": {"row": 0, "col": 1}, "2": {"row": 0, "col": 0}},
+  "winner": null
+}
+```
+
+[Server handlers](../race_server/app/main.py) · [TypeScript message contract](../ui/src/race/raceClient.ts)
 
 ## 7. Code organization
 
 | Area | Where to look | Responsibility |
 | --- | --- | --- |
-| Frontend | [ui/](../ui/), [App.tsx](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/ui/src/App.tsx), [calibration](../ui/src/calibration/), [maze](../ui/src/maze/), [race](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/ui/src/race/) | Screen navigation, the calibration workflow, solo game state, and the multiplayer client and board. |
-| Browser vision | [vision](../ui/src/vision/), [gaze](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/ui/src/gaze/) | Camera and image preprocessing, local ONNX inference, smoothing and tracking status. |
-| Race backend | [race_server/](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/race_server/) | `app/main.py` registers routes and manages WebSockets, `app/game.py` manages room state and move rules, and `app/maze.py` generates the shared maze. |
-| Serving and deployment | [nginx](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/ui/nginx/), [deploy](../deploy/), [Compose](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/docker-compose.yml) | Serve UI resources and runtime settings, configure deployment and wire local services together. |
+| Frontend | [ui/](../ui/), [App.tsx](../ui/src/App.tsx), [calibration](../ui/src/calibration/), [maze](../ui/src/maze/), [race](../ui/src/race/) | Screen navigation, the calibration workflow, solo game state, and the multiplayer client and board. |
+| Browser vision | [vision](../ui/src/vision/), [gaze](../ui/src/gaze/) | Camera and image preprocessing, local ONNX inference, smoothing and tracking status. |
+| Race backend | [race_server/](../race_server/) | `app/main.py` registers routes and manages WebSockets, `app/game.py` manages room state and move rules, and `app/maze.py` generates the shared maze. |
+| Serving and deployment | [nginx](../ui/nginx/), [deploy](../deploy/), [Compose](../docker-compose.yml) | Serve UI resources and runtime settings, configure deployment and wire local services together. |
 | Data science | [data/](../data/), [model/src/data/](../model/src/data/), [model/src/training/](../model/src/training/), [train.py](../model/train.py) | Local training inputs, dataset adapters, model training, evaluation and artifact export. |
-| Verification | [GitHub Actions workflow](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/.github/workflows/ci.yml), [race API tests](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/race_server/tests/test_api.py), [UI test settings](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/ui/vite.config.ts) | CI builds the containers, lints and tests the React app, and runs the backend tests. The race API tests exercise room creation and a two-player game over WebSockets. |
+| Verification | [GitHub Actions workflow](../.github/workflows/ci.yml), [race API tests](../race_server/tests/test_api.py), [UI test settings](../ui/vite.config.ts) | CI builds the containers, lints and tests the React app, and runs the backend tests. The race API tests exercise room creation and a two-player game over WebSockets. |
 
-In solo play, `MazeScreen` takes the result of `predictMazeFrame` and passes the direction to the local maze. In a race, `useGazeTracking` uses the same frame prediction pipeline and the race screen sends the direction through `raceClient`. The server applies a command to the shared maze and returns state for both browsers to render. [Frame prediction](../ui/src/maze/predictFrame.ts) · [Race screen](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/ui/src/race/RaceScreen.tsx) · [Room state and move rules](https://github.com/NoahSchiro/ac215_pavlos_dogs/blob/381ebed6ee60c5fd103314bb89f8389fe3e25244/race_server/app/game.py)
-
-## Submission checks
-
-- Use a real webcam to capture a successful gaze-tracking state if needed for the final demo. The figures above cover the interface, and the local two-client walkthrough covers the race API and state synchronization.
-- Confirm the final `milestone4` commit and repeat the UI-to-race-service walkthrough against that build. If the pending gaze control, recentering or deployment changes are selected, update the relevant figures and endpoint descriptions from the integrated code. [Pavlos-relative controls](https://github.com/NoahSchiro/ac215_pavlos_dogs/pull/95) · [Dynamic recentering](https://github.com/NoahSchiro/ac215_pavlos_dogs/pull/96) · [Simplified deployment](https://github.com/NoahSchiro/ac215_pavlos_dogs/pull/90)
+In solo play, `MazeScreen` takes the gaze point from `predictMazeFrame`, adds any recenter correction and passes the point to `Maze`, where `decideDrive` picks the next step. In a race, `useGazeTracking` uses the same frame prediction pipeline and the race screen sends its screen-centre direction through `raceClient`. The server applies a command to the shared maze and returns state for both browsers to render. [Frame prediction](../ui/src/maze/predictFrame.ts) · [Solo drive logic](../ui/src/maze/driveAssist.ts) · [Race screen](../ui/src/race/RaceScreen.tsx) · [Room state and move rules](../race_server/app/game.py)
