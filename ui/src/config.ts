@@ -16,12 +16,22 @@ export interface RuntimeConfig {
   telemetry: boolean
   /** The deployed build, reported with telemetry. */
   appVersion: string
+  /** Address of the race backend (FastAPI + WebSockets) for race mode. */
+  raceServerUrl: string
 }
+
+/**
+ * Race backend used when /config.json does not name one: VITE_RACE_SERVER_URL
+ * if set at build time, otherwise a backend running locally on port 8000.
+ */
+const LOCAL_RACE_SERVER_URL: string =
+  (import.meta.env.VITE_RACE_SERVER_URL as string | undefined) ?? 'http://localhost:8000'
 
 export const DEFAULT_CONFIG: RuntimeConfig = {
   modelUrl: `${import.meta.env.BASE_URL}models/gazenet.onnx`,
   telemetry: false,
   appVersion: 'dev',
+  raceServerUrl: LOCAL_RACE_SERVER_URL,
 }
 
 /** Fill anything missing or malformed in a fetched config with the defaults. */
@@ -32,6 +42,8 @@ export function parseConfig(raw: unknown): RuntimeConfig {
     modelUrl: text(r.modelUrl, DEFAULT_CONFIG.modelUrl),
     telemetry: r.telemetry === true || r.telemetry === 'true',
     appVersion: text(r.appVersion, DEFAULT_CONFIG.appVersion),
+    // A trailing slash would turn `${url}/rooms` into `//rooms`.
+    raceServerUrl: text(r.raceServerUrl, DEFAULT_CONFIG.raceServerUrl).replace(/\/+$/, ''),
   }
 }
 
@@ -71,6 +83,12 @@ export function mazeCellFraction(viewport: { width: number; height: number }): n
   const mazeHeightPx = Math.min((0.94 * viewport.width * MAZE_ROWS) / MAZE_COLS, viewport.height - 100)
   return Math.max(0, mazeHeightPx) / MAZE_ROWS / viewport.height
 }
+
+/**
+ * Maximum on-screen race maze size. The race screen stacks a title, legend,
+ * status line and Back button around the maze, so it leaves more height free.
+ */
+export const RACE_MAZE_DISPLAY_SIZE = 'min(94vw, calc(100dvh - 260px))'
 
 /** Pavlos's size, as a percentage of one maze cell. */
 export const PLAYER_SIZE_PERCENT = 75
@@ -204,3 +222,10 @@ export const CROSSHAIR_GLIDE_MS = 450
 
 /** Crosshair opacity, from 0 (invisible) to 1 (solid). */
 export const CROSSHAIR_OPACITY = 0.55
+
+/**
+ * Fallback address of the race backend, used until /config.json has loaded.
+ * In production the address comes from /config.json (RACE_SERVER_URL on the
+ * Cloud Run service), so pointing the site at a race server needs no rebuild.
+ */
+export const RACE_SERVER_URL: string = DEFAULT_CONFIG.raceServerUrl
