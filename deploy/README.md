@@ -57,6 +57,8 @@ back to it safe.
 
 - **From the Vertex pipeline:** the pipeline's last step publishes the run it
   trained and logs the resulting `MODEL_URL` (see `pipeline/README.md`).
+- **From `model/deploy.sh` (Cloud Run job):** the script ends by overwriting
+  `models/latest/gazenet.onnx` in the models bucket. 
 - **From a local training run:**
   ```bash
   deploy/publish-model.sh model/checkpoints/20261107-120000
