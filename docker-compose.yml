@@ -1,5 +1,9 @@
 services:
+  # Training is separate from running the app: `docker compose up` starts only
+  # the UI and race server. Naming the service enables its profile, so
+  # `docker compose up train` still runs training.
   train:
+    profiles: ["train"]
     build:
       context: ./model
     image: gaze-model:dev
