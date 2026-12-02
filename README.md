@@ -84,7 +84,7 @@ CI ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)) runs on every pull
 | Race server | pytest, pytest-cov, FastAPI TestClient, ruff | Unit: maze generation, room rules. Integration: a full two-player race over real HTTP and WebSocket calls, rejected moves, full rooms, origin checks | Yes, coverage ≥ 70% |
 | UI (`app` project) | Vitest, Testing Library, jsdom, oxlint | Unit: calibration math, steering, recentering, smoothing. Integration: whole-screen user flows (home, calibration, solo maze, race against a fake server) | Yes, coverage ≥ 70% |
 | UI (`vision` project) | Vitest browser mode (Chrome) | Browser preprocessing and ONNX inference match the Python reference outputs | No: needs a desktop Chrome |
-| End-to-end smoke | Playwright (headless Chrome), Docker | System: the production UI image with a fake webcam showing a face, until the maze is tracking gaze | No: run by hand |
+| End-to-end smoke | Playwright (headless Chrome), Docker | System: the production UI image with a fake webcam showing a face, from the home screen until the maze is tracking gaze | Yes, loading the published model |
 
 ## Running tests manually
 
@@ -118,6 +118,8 @@ npm test -- --project app --coverage   # jsdom-only project, as CI runs it
 **End-to-end smoke test** (UI face tracking in a real browser; needs only Docker):
 
 ```bash
-deploy/smoke-test.sh                     # build ui/ and test that image
+deploy/smoke-test.sh                     # build ui/ and test that image (needs the git-lfs model)
+MODEL_URL=https://storage.googleapis.com/<bucket>/models/<version>/gazenet.onnx \
+  deploy/smoke-test.sh                   # same, loading a published model, as CI does
 deploy/smoke-test.sh https://<service>   # test a live deployment
 ```

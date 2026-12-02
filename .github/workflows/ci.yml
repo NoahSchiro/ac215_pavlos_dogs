@@ -79,6 +79,19 @@ jobs:
           uv run pytest --cov=app --cov-fail-under=70
           --cov-report=term --cov-report=markdown-append:"$GITHUB_STEP_SUMMARY"
 
+  smoke:
+    name: smoke (end-to-end in headless Chrome)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Builds the production UI image and drives it in headless Chrome with a
+      # fake webcam showing a face; passes once the maze is tracking gaze.
+      - name: Production UI tracks a face in a real browser
+        env:
+          # The published model, so CI needs no git-lfs download.
+          MODEL_URL: https://storage.googleapis.com/nodal-magnet-509121-i1-gaze-models/models/bundled-20261111/gazenet.onnx
+        run: deploy/smoke-test.sh
+
   proposal:
     name: proposal (typst compile)
     runs-on: ubuntu-latest

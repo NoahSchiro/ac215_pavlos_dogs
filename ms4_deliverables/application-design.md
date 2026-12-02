@@ -298,12 +298,12 @@ In solo play, `MazeScreen` takes the gaze point from `predictMazeFrame`, adds an
 
 ## 8. Testing and continuous integration
 
-GitHub Actions runs on every pull request and every push to `master`. It lints each part (ruff, mypy, oxlint), builds the UI and all three Docker images, validates the Compose file and runs the automated tests. The model, race server and UI test jobs fail when coverage falls below 70%, and each run's summary page shows the coverage tables.
+GitHub Actions runs on every pull request and every push to `master`. It lints each part (ruff, mypy, oxlint), builds the UI and all three Docker images, validates the Compose file, runs the automated tests and runs an end-to-end smoke test of the production UI image in headless Chrome. The model, race server and UI test jobs fail when coverage falls below 70%, and each run's summary page shows the coverage tables.
 
 | Level | Where | Examples |
 | --- | --- | --- |
 | Unit | Model, race server and UI | Dataset adapters and metrics; maze generation and move rules; ridge calibration, drive assist, recentering and the Kalman filter. |
 | Integration | Race server API, UI screens | A full two-player race over real HTTP and WebSocket calls, including rejected moves and refused origins. Whole-screen flows for home, calibration, solo maze and race, with the camera and server replaced by fakes. |
-| System | Browser parity suite, Playwright smoke test (both run outside CI) | Browser preprocessing and inference match the Python reference. The production UI image tracks a face shown to a fake webcam in headless Chrome. |
+| System | Playwright smoke test (in CI), browser parity suite (run locally in Chrome) | The production UI image, driven from the home screen in headless Chrome, tracks a face shown to a fake webcam. Browser preprocessing and inference match the Python reference. |
 
 The [README](../README.md#testing) lists the tools for each suite and the commands that reproduce CI locally. [CI workflow](../.github/workflows/ci.yml) · [Smoke test](../deploy/smoke-test.sh)
