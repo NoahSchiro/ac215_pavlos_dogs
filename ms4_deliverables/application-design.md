@@ -1,6 +1,6 @@
 # Gaze Maze · Application Design
 
-This design describes the [December 1 MS4 implementation](https://github.com/NoahSchiro/ac215_pavlos_dogs/commit/aa068932f0719f41633d52d8bd4188a7917755a3).
+This design describes the MS4 implementation on the [`milestone4` branch](https://github.com/NoahSchiro/ac215_pavlos_dogs/tree/milestone4).
 
 Gaze Maze lets players guide Pavlos toward a piece of cheese using gaze or arrow keys. Players can solve a maze solo or race a friend on a shared board. The browser runs the gaze model on webcam frames and can personalize its predictions with a short calibration. The race server validates direction commands, synchronizes both boards and decides the winner.
 
@@ -93,7 +93,7 @@ flowchart TB
 
 The player browser reads frames from the webcam and keeps the personal correction in IndexedDB. On Cloud Run, the telemetry lines that nginx logs go to Cloud Logging.
 
-For local play, `docker compose up --build ui race-server` serves the UI at `http://localhost:8080` and the race API at `http://localhost:8000`. The training container runs separately from gameplay. The cloud deployment configuration supports serving the UI on Cloud Run, hosting weights in Cloud Storage and pointing the browser at a configured race service. Each race lives in one server process, so both players must reach the same instance. [Compose services](../docker-compose.yml) · [Race server deployment](../race_server/README.md) · [UI deployment](../deploy/README.md)
+For local play, `docker compose up --build` serves the UI at `http://localhost:8080` and the race API at `http://localhost:8000`. The training container runs separately from gameplay: it sits behind a Compose profile and starts only with `docker compose up train`. The cloud deployment configuration supports serving the UI on Cloud Run, hosting weights in Cloud Storage and pointing the browser at a configured race service. Each race lives in one server process, so both players must reach the same instance. [Compose services](../docker-compose.yml) · [Race server deployment](../race_server/README.md) · [UI deployment](../deploy/README.md)
 
 The browser fetches the ONNX Runtime Web and MediaPipe WebAssembly runtimes from jsDelivr and the face landmarker weights from Google's public model storage. OpenCV is part of the app bundle. Webcam frames and coordinates stay on the device. When enabled, telemetry sends aggregate tracking outcomes and timings to nginx, which writes structured logs. [Landmarker loader](../ui/src/vision/utils.ts) · [ONNX Runtime loader](../ui/src/vision/model.ts) · [Telemetry implementation](../ui/src/telemetry.ts)
 
@@ -295,3 +295,15 @@ A `state` message during a race:
 | Verification | [GitHub Actions workflow](../.github/workflows/ci.yml), [race API tests](../race_server/tests/test_api.py), [UI test settings](../ui/vite.config.ts) | CI builds the containers, lints and tests the React app, and runs the backend tests. The race API tests exercise room creation and a two-player game over WebSockets. |
 
 In solo play, `MazeScreen` takes the gaze point from `predictMazeFrame`, adds any recenter correction and passes the point to `Maze`, where `decideDrive` picks the next step. In a race, `useGazeTracking` uses the same frame prediction pipeline and the race screen sends its screen-centre direction through `raceClient`. The server applies a command to the shared maze and returns state for both browsers to render. [Frame prediction](../ui/src/maze/predictFrame.ts) · [Solo drive logic](../ui/src/maze/driveAssist.ts) · [Race screen](../ui/src/race/RaceScreen.tsx) · [Room state and move rules](../race_server/app/game.py)
+
+## 8. Testing and continuous integration
+
+GitHub Actions runs on every pull request and every push to `master`. It lints each part (ruff, mypy, oxlint), builds the UI and all three Docker images, validates the Compose file and runs the automated tests. The model, race server and UI test jobs fail when coverage falls below 70%, and each run's summary page shows the coverage tables.
+
+| Level | Where | Examples |
+| --- | --- | --- |
+| Unit | Model, race server and UI | Dataset adapters and metrics; maze generation and move rules; ridge calibration, drive assist, recentering and the Kalman filter. |
+| Integration | Race server API, UI screens | A full two-player race over real HTTP and WebSocket calls, including rejected moves and refused origins. Whole-screen flows for home, calibration, solo maze and race, with the camera and server replaced by fakes. |
+| System | Browser parity suite, Playwright smoke test (both run outside CI) | Browser preprocessing and inference match the Python reference. The production UI image tracks a face shown to a fake webcam in headless Chrome. |
+
+The [README](../README.md#testing) lists the tools for each suite and the commands that reproduce CI locally. [CI workflow](../.github/workflows/ci.yml) · [Smoke test](../deploy/smoke-test.sh)
