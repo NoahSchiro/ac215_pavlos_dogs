@@ -22,7 +22,11 @@ jobs:
       - run: uv sync
       - run: uv run mypy .
       - run: uv run ruff check .
-      - run: uv run pytest --cov=. --cov-fail-under=70
+      # The coverage table goes to the log and to this run's summary page.
+      - run: echo "### Model coverage (threshold 70%)" >> "$GITHUB_STEP_SUMMARY"
+      - run: >-
+          uv run pytest --cov=. --cov-fail-under=70
+          --cov-report=term --cov-report=markdown-append:"$GITHUB_STEP_SUMMARY"
 
   ui:
     name: ui (build + test)
@@ -41,7 +45,20 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - name: Test (jsdom project; vision needs a desktop browser)
-        run: npm test -- --project app --coverage
+        run: >-
+          npm test -- --project app --coverage
+          --coverage.reporter=text --coverage.reporter=json-summary
+      - name: Coverage summary
+        if: always()
+        run: |
+          [ -f coverage/coverage-summary.json ] || exit 0
+          node -e '
+            const total = require("./coverage/coverage-summary.json").total
+            const rows = ["statements", "branches", "functions", "lines"].map(
+              (k) => `| ${k} | ${total[k].covered}/${total[k].total} | ${total[k].pct}% |`)
+            console.log(["### UI coverage (jsdom project, threshold 70%)", "",
+              "| Metric | Covered | Cover |", "| --- | --: | --: |", ...rows].join("\n"))
+          ' >> "$GITHUB_STEP_SUMMARY"
 
   race-server:
     name: race-server (ruff + pytest)
@@ -57,7 +74,10 @@ jobs:
       - run: uv sync --frozen
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run pytest
+      - run: echo "### Race server coverage (threshold 70%)" >> "$GITHUB_STEP_SUMMARY"
+      - run: >-
+          uv run pytest --cov=app --cov-fail-under=70
+          --cov-report=term --cov-report=markdown-append:"$GITHUB_STEP_SUMMARY"
 
   proposal:
     name: proposal (typst compile)

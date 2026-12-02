@@ -99,7 +99,7 @@ overridden with an environment variable of the same name:
 ## Tests
 
 ```bash
-uv run pytest        # 18 tests: maze generation, game rules, HTTP + WebSocket API
+uv run pytest --cov=app --cov-fail-under=70   # maze generation, game rules, HTTP + WebSocket API; CI runs it this way
 uv run ruff check .
 ```
 
