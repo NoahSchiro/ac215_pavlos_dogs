@@ -19,8 +19,8 @@ def shortest_path(maze: Maze, start: Position, goal: Position) -> list[str]:
                     queue.append(nxt)
     path: list[str] = []
     cell = goal
-    while came_from[cell] is not None:
-        prev, name = came_from[cell]
+    while (entry := came_from[cell]) is not None:
+        prev, name = entry
         path.append(name)
         cell = prev
     return path[::-1]
