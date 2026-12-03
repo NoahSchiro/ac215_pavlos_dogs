@@ -118,7 +118,7 @@ def apply_user_calibration(
         )
     calibrated = predictions.copy()
     for subject, fit in fits.items():
-        mask = np.asarray([s == subject for s in subjects])
+        mask = np.asarray([s == subject for s in subjects], dtype=np.bool_)
         if mask.any():
             calibrated[mask] = fit.apply(calibrated[mask])
     return calibrated

@@ -7,7 +7,7 @@ on:
 
 jobs:
   model:
-    name: model (mypy + pytest)
+    name: model (ty + pytest)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -20,7 +20,7 @@ jobs:
         with:
           working-directory: model
       - run: uv sync
-      - run: uv run mypy .
+      - run: uv run ty check
       - run: uv run ruff check .
       - run: uv run pytest --cov=. --cov-fail-under=70
 
@@ -44,7 +44,7 @@ jobs:
         run: npm test -- --project app --coverage
 
   race-server:
-    name: race-server (ruff + pytest)
+    name: race-server (ty + ruff + pytest)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -55,6 +55,7 @@ jobs:
         with:
           working-directory: race_server
       - run: uv sync --frozen
+      - run: uv run ty check
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest

@@ -100,7 +100,7 @@ def test_summarize_nests_stats_per_participant() -> None:
     assert stats.per_participant["p00"].mean == pytest.approx(0.2)
     assert stats.per_participant["p01"].count == 2
 
-    worst, worst_stats = stats.worst_participant()  # type: ignore[misc]
+    worst, worst_stats = stats.worst_participant()  # ty: ignore[not-iterable]
     assert worst == "p01"
     assert worst_stats.mean == pytest.approx(0.3)
 
@@ -117,7 +117,7 @@ def test_summarize_rejects_empty_input() -> None:
 
 @pytest.mark.parametrize("mode,dim", [("screen_fraction", 2), ("gaze_direction", 3)])
 def test_output_shape_and_range_per_mode(mode: str, dim: int) -> None:
-    model = GazeNet(output_mode=mode, pretrained=False)  # type: ignore[arg-type]
+    model = GazeNet(output_mode=mode, pretrained=False)  # ty: ignore[invalid-argument-type]
     out = model(
         torch.zeros(2, 3, 224, 224),
         torch.zeros(2, 3, 36, 60),
@@ -152,7 +152,7 @@ def test_eye_crops_are_required_when_enabled() -> None:
 
 def test_rejects_unknown_output_mode() -> None:
     with pytest.raises(ValueError, match="output_mode"):
-        GazeNet(output_mode="sideways")  # type: ignore[arg-type]
+        GazeNet(output_mode="sideways")  # ty: ignore[invalid-argument-type]
 
 
 def test_rejects_nonsense_dropout() -> None:
@@ -171,7 +171,7 @@ def test_dropout_drops_in_train_and_is_off_in_eval() -> None:
 
 def test_output_mode_is_keyword_only() -> None:
     with pytest.raises(TypeError):
-        GazeNet("screen_fraction")  # type: ignore[misc]
+        GazeNet("screen_fraction")  # ty: ignore[too-many-positional-arguments]
 
 
 def test_prepare_images_applies_imagenet_statistics() -> None:
