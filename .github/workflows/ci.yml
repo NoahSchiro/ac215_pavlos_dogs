@@ -7,7 +7,7 @@ on:
 
 jobs:
   model:
-    name: model (mypy + pytest)
+    name: model (ty + pytest)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -20,7 +20,7 @@ jobs:
         with:
           working-directory: model
       - run: uv sync
-      - run: uv run mypy .
+      - run: uv run ty check
       - run: uv run ruff check .
       - run: uv run pytest --cov=. --cov-fail-under=70
 
