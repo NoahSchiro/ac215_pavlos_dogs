@@ -22,7 +22,8 @@ from src.training.model import GazeNet
 def test_extreme_grid_is_the_nine_point_lattice() -> None:
     grid = extreme_grid()
     assert grid.shape == (9, 2)
-    assert set(map(tuple, grid)) == {
+    # .tolist() so ty sees plain floats instead of a numpy element union
+    assert set(map(tuple, grid.tolist())) == {
         (x, y) for x in (0.0, 0.5, 1.0) for y in (0.0, 0.5, 1.0)
     }
 
@@ -40,7 +41,9 @@ def test_find_extreme_samples_selects_the_anchor_points() -> None:
     order = rng.permutation(len(labels))
     chosen = find_extreme_samples(labels[order], ["p00"] * len(labels))
     picked = labels[order][chosen["p00"]]
-    assert sorted(map(tuple, np.round(picked, 6))) == sorted(map(tuple, grid))
+    assert sorted(map(tuple, np.round(picked, 6).tolist())) == sorted(
+        map(tuple, grid.tolist())
+    )
 
 
 def test_find_extreme_samples_is_per_subject() -> None:
