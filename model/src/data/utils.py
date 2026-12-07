@@ -464,7 +464,7 @@ def build_webdataset(
         drop_counts: Counter[tuple[str, str]] = Counter()
         # the worker id keeps each thread's shards disjoint, so threads
         # never write to the same file
-        with wds.ShardWriter(
+        with wds.ShardWriter(  # ty: ignore[missing-attribute]
             str(path / f"{path.name}-w{worker_id:03d}-%06d.tar"),
             maxcount=1000,  # ~150 MB per shard
         ) as sink:

@@ -36,9 +36,9 @@ from src.data.utils import (
 def _load_calibration(
     subject_dir: Path,
 ) -> tuple[CameraIntrinsics, SizePx, SizeMm]:
-    camera = loadmat(subject_dir / "Calibration" / "Camera.mat")
+    camera = loadmat(subject_dir / "Calibration" / "Camera.mat", spmatrix=False)
     K = np.asarray(camera["cameraMatrix"], dtype=float)
-    screen = loadmat(subject_dir / "Calibration" / "screenSize.mat")
+    screen = loadmat(subject_dir / "Calibration" / "screenSize.mat", spmatrix=False)
     intrinsics = CameraIntrinsics(
         focal_length_px=(float(K[0, 0]) + float(K[1, 1])) / 2,
         principal_point=PointPx(x=float(K[0, 2]), y=float(K[1, 2])),
