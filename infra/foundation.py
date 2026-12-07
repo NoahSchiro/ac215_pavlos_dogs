@@ -16,6 +16,7 @@ import pulumi_gcp as gcp
 APIS = [
     "artifactregistry.googleapis.com",
     "cloudbuild.googleapis.com",
+    "container.googleapis.com",
     "eventarc.googleapis.com",
     "iam.googleapis.com",
     "iamcredentials.googleapis.com",
