@@ -1,0 +1,11 @@
+config:
+  gcp:project: nodal-magnet-509121-i1
+  gcp:region: us-east1
+  # Private bucket with the raw datasets. Pulumi grants the pipeline access to
+  # it but never manages the bucket itself, so it can never be made public
+  # from here (GazeCapture's license forbids redistribution).
+  gaze-infra:dataBucket: ac215-gaze-data-rh
+  # Already exist (created by the old deploy/setup-gcp.sh); adopted on the
+  # first `pulumi up` instead of being recreated.
+  gaze-infra:importExisting: "true"
+encryptionsalt: v1:epWbWs0dMxo=:v1:pSfWax0sO2dmc85Z:b4l3PqNCfZfZfIO0sCVeVDmxl+9acQ==
