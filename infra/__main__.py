@@ -4,6 +4,7 @@ import pulumi
 
 import foundation
 import github
+import pipeline
 
 gcp_config = pulumi.Config("gcp")
 config = pulumi.Config()
@@ -27,6 +28,18 @@ ci = github.build(
     depends_on=list(base.apis),
 )
 
+retrain = pipeline.build(
+    project=project,
+    region=region,
+    base=base,
+    github_pool=ci.pool,
+    repo_id=config.require("githubRepoId"),
+    # Replaced by every training-code deploy; only used when a job is created.
+    train_image=config.require("trainImage"),
+    train_cpu=config.get("trainCpu") or "8",
+    train_memory=config.get("trainMemory") or "32Gi",
+)
+
 pulumi.export("registry", base.registry_url)
 pulumi.export("models_bucket", base.models_bucket.name)
 pulumi.export(
@@ -40,3 +53,6 @@ pulumi.export("publish_service_account", base.publish_sa.email)
 # The two values GitHub Actions needs (repo variables WIF_PROVIDER, DEPLOYER_SA).
 pulumi.export("wif_provider", ci.provider_name)
 pulumi.export("deployer_service_account", ci.deployer_sa.email)
+pulumi.export("datasets_bucket", retrain.datasets_bucket.name)
+pulumi.export("retrain_workflow", retrain.workflow.name)
+pulumi.export("retrainer_service_account", retrain.retrainer_sa.email)

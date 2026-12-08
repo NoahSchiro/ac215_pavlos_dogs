@@ -18,6 +18,7 @@ GITHUB_ISSUER = "https://token.actions.githubusercontent.com"
 
 @dataclass
 class GithubAccess:
+    pool: gcp.iam.WorkloadIdentityPool
     provider_name: pulumi.Output[str]
     deployer_sa: gcp.serviceaccount.Account
 
@@ -92,4 +93,4 @@ def build(
         ),
     )
 
-    return GithubAccess(provider_name=provider.name, deployer_sa=deployer)
+    return GithubAccess(pool=pool, provider_name=provider.name, deployer_sa=deployer)
