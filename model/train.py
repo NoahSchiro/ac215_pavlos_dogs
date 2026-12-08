@@ -15,7 +15,7 @@ from typing import Any
 
 import numpy as np
 import torch
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Subset
 
 from src.data.gazecapture import GazeCapture
 from src.data.mpiifacegaze import MPII
@@ -98,6 +98,12 @@ def build_parser() -> argparse.ArgumentParser:
     optim.add_argument("--weight-decay", type=float, default=0.01)
     optim.add_argument("--batch-size", type=int, default=256)
     optim.add_argument("--workers", type=int, default=8)
+    optim.add_argument(
+        "--max-train-samples",
+        type=int,
+        default=None,
+        help="train on a fixed random subset of this size (quick smoke runs)",
+    )
     optim.add_argument("--seed", type=int, default=0)
     optim.add_argument(
         "--patience",
@@ -177,6 +183,10 @@ def main() -> None:
             dataset: Any = MPII(splits[role], args.data_root)
         else:
             dataset = GazeCapture(splits[role], args.data_root)
+        limit = args.max_train_samples
+        if role == "train" and limit is not None and limit < len(dataset):
+            generator = torch.Generator().manual_seed(args.seed)
+            dataset = Subset(dataset, torch.randperm(len(dataset), generator=generator)[:limit].tolist())
         return DataLoader(
             dataset,
             batch_size=args.batch_size,
