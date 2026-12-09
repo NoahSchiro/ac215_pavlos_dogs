@@ -82,7 +82,7 @@ def test_subject_id_must_be_non_empty() -> None:
 def test_sample_is_frozen() -> None:
     sample = make_sample()
     with pytest.raises(FrozenInstanceError):
-        sample.subject_id = "other"  # type: ignore[misc]
+        sample.subject_id = "other"  # ty: ignore[invalid-assignment]
 
 
 def test_equality_ignores_image_pixels() -> None:
@@ -114,9 +114,9 @@ def test_screen_size_mm_must_be_positive(bad: float) -> None:
 
 def test_size_px_requires_positive_ints() -> None:
     with pytest.raises(TypeError, match="int"):
-        SizePx(width=1125.5, height=2436)  # type: ignore[arg-type]
+        SizePx(width=1125.5, height=2436)  # ty: ignore[invalid-argument-type]
     with pytest.raises(TypeError, match="int"):
-        SizePx(width="hello", height="world")  # type: ignore[arg-type]
+        SizePx(width="hello", height="world")  # ty: ignore[invalid-argument-type]
     with pytest.raises(ValueError, match="positive"):
         SizePx(width=0, height=2436)
 

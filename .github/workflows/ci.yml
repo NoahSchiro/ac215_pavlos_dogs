@@ -7,7 +7,7 @@ on:
 
 jobs:
   model:
-    name: model (mypy + pytest)
+    name: model (ty + pytest)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -20,7 +20,7 @@ jobs:
         with:
           working-directory: model
       - run: uv sync
-      - run: uv run mypy .
+      - run: uv run ty check
       - run: uv run ruff check .
       - run: uv run pytest --cov=. --cov-fail-under=70
 
@@ -44,7 +44,7 @@ jobs:
         run: npm test -- --project app --coverage
 
   race-server:
-    name: race-server (ruff + pytest)
+    name: race-server (ty + ruff + pytest)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -55,6 +55,7 @@ jobs:
         with:
           working-directory: race_server
       - run: uv sync --frozen
+      - run: uv run ty check
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
@@ -87,3 +88,39 @@ jobs:
 
       - name: Validate the compose file
         run: docker compose config --quiet
+  publish-ui:
+    name: Publish frontend image
+    needs: [model, ui, race-server, proposal, containers]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    env:
+      REGISTRY: ${{ vars.GCP_REGION }}-docker.pkg.dev
+      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT }}/gaze/gaze-ui:${{ github.sha }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the bundled frontend model
+        run: git lfs pull --include="ui/public/models/gazenet.onnx"
+
+      - name: Build the frontend image
+        run: docker build --tag "$IMAGE" ./ui
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOYER_SA }}
+
+      - name: Set up Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: Push the image to Artifact Registry
+        run: |
+          gcloud auth configure-docker "$REGISTRY" --quiet
+          docker push "$IMAGE"
+          echo "Published \`$IMAGE\`" >> "$GITHUB_STEP_SUMMARY"
