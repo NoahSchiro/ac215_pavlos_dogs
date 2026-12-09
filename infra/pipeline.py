@@ -232,6 +232,9 @@ def build(
         "roles/workflows.viewer",  # sees other active runs, to run one at a time
         "roles/eventarc.eventReceiver",
         "roles/logging.logWriter",
+        # Read-only; starting a job returns an operation that is polled at
+        # project level, which the job-level grant above does not cover.
+        "roles/run.viewer",
     ):
         gcp.projects.IAMMember(
             f"pipeline-{role.split('/')[1].replace('.', '-')}",
@@ -340,12 +343,16 @@ def build(
             role="roles/iam.serviceAccountUser",
             member=retrainer_member,
         )
-    gcp.projects.IAMMember(
-        "retrainer-workflows-invoker",
-        project=project,
-        role="roles/workflows.invoker",
-        member=retrainer_member,
-    )
+    for role in (
+        "roles/workflows.invoker",
+        "roles/run.viewer",  # `gcloud run jobs update` waits on its operation
+    ):
+        gcp.projects.IAMMember(
+            f"retrainer-{role.split('/')[1].replace('.', '-')}",
+            project=project,
+            role=role,
+            member=retrainer_member,
+        )
     gcp.serviceaccount.IAMMember(
         "retrainer-github-impersonation",
         service_account_id=retrainer.name,

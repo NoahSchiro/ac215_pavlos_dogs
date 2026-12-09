@@ -24,7 +24,10 @@ if gcloud storage ls "$DEST" >/dev/null 2>&1; then
 fi
 
 # The upload finishing is the trigger, so it happens exactly once per version.
-gcloud storage cp "$ARCHIVE" "$DEST"
+# A parallel (composite) upload would also write temporary pieces to the
+# bucket, each firing its own event; the workflow ignores them, but one
+# upload should mean one event.
+CLOUDSDK_STORAGE_PARALLEL_COMPOSITE_UPLOAD_ENABLED=False gcloud storage cp "$ARCHIVE" "$DEST"
 cat <<EOF
 uploaded $DEST
 retraining started; follow it with:
