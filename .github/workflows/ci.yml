@@ -98,6 +98,10 @@ jobs:
       - name: Build the model image
         run: docker build -t gaze-model:ci ./model
 
+      # The retraining jobs run this command in the image (infra/pipeline.py).
+      - name: Check the pipeline entry point runs in the image
+        run: docker run --rm --entrypoint uv gaze-model:ci run --frozen pipeline.py --help
+
       - name: Build the UI image
         run: docker build -t ac215-ui:ci ./ui
 
