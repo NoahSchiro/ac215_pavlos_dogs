@@ -326,7 +326,7 @@ def build_parser() -> argparse.ArgumentParser:
     train.add_argument("--data-version", default="latest")
     train.add_argument("--run-id", default=time.strftime("%Y%m%d-%H%M%S"))
     train.add_argument("--mode", choices=["smoke", "full"], default="smoke")
-    train.add_argument("--epochs", type=int, default=10, help="epochs in full mode")
+    train.add_argument("--epochs", type=int, default=3, help="epochs in full mode")
     train.add_argument(
         "--device", default="auto", choices=["auto", "cpu", "cuda", "mps"]
     )

@@ -52,7 +52,7 @@ with the buckets mounted as folders:
 2. **Train** (8 vCPU, 32 GiB, CPU only: this project has no GPU quota):
    fine-tunes from the production model's checkpoint (`--weights`), or from
    ImageNet weights if there is none. `smoke` mode is 1 epoch on 2,000
-   samples; `full` is 10 epochs on everything.
+   samples; `full` is 3 epochs on everything (about 4 hours on CPU).
 3. **Validate and publish** (4 vCPU, 16 GiB): scores the new ONNX and the
    production ONNX on the same held-out participant (p14) with the browser's
    preprocessing and per-user calibration, then applies the gate:

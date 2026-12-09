@@ -21,7 +21,7 @@ if [[ $# -eq 0 ]]; then
   echo "production:"; show production.json
   echo "latest:"; show latest.json
   echo "recent versions:"
-  gcloud storage ls "$MODELS/" | grep '/$' | sort | tail -5
+  gcloud storage ls "$MODELS/" | grep '/$' | grep -v '/models/$' | sort -u | tail -5
   exit 0
 fi
 
