@@ -254,6 +254,14 @@ def build(
             member=pipeline_member,
         )
 
+    # A newly enabled Workflows API has no service agent until something asks
+    # for one, and creating a workflow before it exists fails.
+    workflows_agent = gcp.projects.ServiceIdentity(
+        "workflows-agent",
+        project=project,
+        service="workflows.googleapis.com",
+        opts=after_apis,
+    )
     workflow = gcp.workflows.Workflow(
         "retrain",
         name="retrain",
@@ -263,7 +271,7 @@ def build(
         source_contents=WORKFLOW_SOURCE.read_text(encoding="utf-8"),
         call_log_level="LOG_ERRORS_ONLY",
         deletion_protection=False,
-        opts=after_apis,
+        opts=pulumi.ResourceOptions(depends_on=[workflows_agent, *base.apis]),
     )
 
     # Cloud Storage publishes its events through Pub/Sub as its own agent.
@@ -273,6 +281,15 @@ def build(
         project=project,
         role="roles/pubsub.publisher",
         member=f"serviceAccount:{storage_agent.email_address}",
+    )
+    # Same as Workflows: Eventarc's agent appears on first use. Its role can
+    # take a few minutes to propagate, so a first `pulumi up` on a new project
+    # may need a second run for the trigger.
+    eventarc_agent = gcp.projects.ServiceIdentity(
+        "eventarc-agent",
+        project=project,
+        service="eventarc.googleapis.com",
+        opts=after_apis,
     )
     gcp.eventarc.Trigger(
         "dataset-uploaded",
@@ -288,7 +305,7 @@ def build(
         ],
         destination=gcp.eventarc.TriggerDestinationArgs(workflow=workflow.id),
         service_account=pipeline_sa.email,
-        opts=pulumi.ResourceOptions(depends_on=[storage_events, *base.apis]),
+        opts=pulumi.ResourceOptions(depends_on=[storage_events, eventarc_agent, *base.apis]),
     )
 
     # GitHub Actions, after training code changes on master: push the training
