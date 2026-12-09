@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { GAZE_MOVE_INTERVAL_MS, KEYBOARD_MOVE_INTERVAL_MS, RACE_SERVER_URL, loadRuntimeConfig } from '../config'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { KEYBOARD_MOVE_INTERVAL_MS, RACE_SERVER_URL, loadRuntimeConfig } from '../config'
 import { GazeCrosshair } from '../gaze/GazeCrosshair'
 import { useGazeTracking } from '../gaze/useGazeTracking'
+import { useRaceDrive } from './raceDrive'
 import type { Direction } from '../maze/gazeDirection'
 import type { CalibrationSession } from '../calibration/record'
 import { enterFullscreen } from '../calibration/fullscreen'
@@ -74,6 +75,9 @@ export function RaceScreen({ onBack, serverUrl: serverUrlProp, calibration }: Pr
   const [joinCode, setJoinCode] = useState('')
   const [playerId, setPlayerId] = useState<number | null>(null)
   const [maze, setMaze] = useState<RaceMazeData | null>(null)
+  // The race board, measured by gaze steering, and whether gaze is being tracked.
+  const boardRef = useRef<HTMLDivElement>(null)
+  const [hasGaze, setHasGaze] = useState(false)
   const [positions, setPositions] = useState<Record<string, Cell>>({})
   const [winner, setWinner] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -224,6 +228,8 @@ export function RaceScreen({ onBack, serverUrl: serverUrlProp, calibration }: Pr
             <span>Opponent: faded ghost</span>
           </div>
           <RaceMaze
+            boardRef={boardRef}
+            showDriveArea={phase === 'racing' && hasGaze}
             maze={maze}
             me={me}
             ghost={ghost}
@@ -245,7 +251,15 @@ export function RaceScreen({ onBack, serverUrl: serverUrlProp, calibration }: Pr
       )}
 
       {TRACKING_PHASES.includes(phase) && (
-        <RaceControls active={phase === 'racing'} onMove={sendMove} calibration={calibration} />
+        <RaceControls
+          active={phase === 'racing'}
+          onMove={sendMove}
+          calibration={calibration}
+          maze={maze}
+          me={me}
+          boardRef={boardRef}
+          onGazeChange={setHasGaze}
+        />
       )}
 
       <button type="button" className="back-button" onClick={onBack}>
@@ -260,21 +274,24 @@ export function RaceScreen({ onBack, serverUrl: serverUrlProp, calibration }: Pr
  * Mounted from the lobby on, so the camera and model load before the race;
  * it only sends moves once the race is on (active).
  */
-function RaceControls({ active, onMove, calibration }: {
+function RaceControls({ active, onMove, calibration, maze, me, boardRef, onGazeChange }: {
   active: boolean
   onMove: (direction: Direction) => void
   calibration?: CalibrationSession | null
+  maze: RaceMazeData | null
+  me: Cell | null
+  boardRef: RefObject<HTMLDivElement | null>
+  /** Tells the race screen whether gaze is being tracked, to show the drive area. */
+  onGazeChange: (hasGaze: boolean) => void
 }) {
-  const { videoRef, canvasRef, gazeDirection, gazePoint, statusText, layoutMatches } =
-    useGazeTracking(calibration)
+  const { videoRef, canvasRef, gazePoint, statusText, layoutMatches } = useGazeTracking(calibration)
 
-  // Gaze: keep moving while the player looks toward an edge of the screen.
-  useEffect(() => {
-    if (!active || !gazeDirection) return
-    onMove(gazeDirection)
-    const timer = setInterval(() => onMove(gazeDirection), GAZE_MOVE_INTERVAL_MS)
-    return () => clearInterval(timer)
-  }, [active, gazeDirection, onMove])
+  // Gaze: the solo maze's steering, measured from this player's Pavlos. Looking
+  // near a reachable cell drives him there; looking further away moves nothing.
+  useRaceDrive({ active, gazePoint, maze, me, boardRef, onMove })
+
+  const hasGaze = gazePoint !== null
+  useEffect(() => onGazeChange(hasGaze), [hasGaze, onGazeChange])
 
   // Arrow keys: move once on press, then repeat while held.
   useEffect(() => {

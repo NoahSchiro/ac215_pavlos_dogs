@@ -1,5 +1,5 @@
-import { useState, type CSSProperties } from 'react'
-import { PLAYER_SIZE_PERCENT, RACE_MAZE_DISPLAY_SIZE } from '../config'
+import { useState, type CSSProperties, type RefObject } from 'react'
+import { GAZE_DRIVE_RADIUS, GAZE_PULL_SCALE, PLAYER_SIZE_PERCENT, raceMazeDisplaySize } from '../config'
 import type { Cell, RaceMazeData } from './raceClient'
 import '../maze/Maze.css'
 import './race.css'
@@ -13,6 +13,10 @@ interface Props {
   /** Which players have won, so they stop rolling and smile. */
   meWon?: boolean
   ghostWon?: boolean
+  /** Set to the board element, so gaze steering can measure where the cells are. */
+  boardRef?: RefObject<HTMLDivElement | null>
+  /** Outline the drive area and pull ring around the player, as in the solo maze. */
+  showDriveArea?: boolean
 }
 
 const wall = (closed: boolean) => (closed ? '2px solid var(--maze-wall)' : 'none')
@@ -71,15 +75,24 @@ function RollingPavlos({
 }
 
 /** Draws the server's maze, the player, and the opponent's ghost. */
-export function RaceMaze({ maze, me, ghost, showCheese, meWon = false, ghostWon = false }: Props) {
+export function RaceMaze({
+  maze, me, ghost, showCheese, meWon = false, ghostWon = false, boardRef, showDriveArea = false,
+}: Props) {
+  const centre = {
+    left: `${((me.col + 0.5) / maze.cols) * 100}%`,
+    top: `${((me.row + 0.5) / maze.rows) * 100}%`,
+  }
   return (
     <div
+      ref={boardRef}
       className="maze"
       role="group"
       aria-label="Race maze"
       style={{
-        // Fit the screen like the solo maze (Maze.css sizes .maze by --maze-size).
-        '--maze-size': RACE_MAZE_DISPLAY_SIZE,
+        // Fit the screen like the solo maze (Maze.css sizes .maze by --maze-size),
+        // with square cells whatever the board's shape.
+        '--maze-size': raceMazeDisplaySize(maze.rows, maze.cols),
+        aspectRatio: `${maze.cols} / ${maze.rows}`,
         gridTemplateColumns: `repeat(${maze.cols}, minmax(0, 1fr))`,
         gridTemplateRows: `repeat(${maze.rows}, minmax(0, 1fr))`,
       } as CSSProperties}
@@ -110,6 +123,28 @@ export function RaceMaze({ maze, me, ghost, showCheese, meWon = false, ghostWon 
         >
           <img src="/cheese.svg" alt="" draggable={false} />
         </div>
+      )}
+
+      {/* Where gaze steers this player's Pavlos, and the ring where a stare pulls him */}
+      {showDriveArea && !meWon && (
+        <>
+          <div
+            className="maze-drive-area maze-pull-area"
+            data-testid="race-pull-area"
+            aria-hidden="true"
+            style={{
+              ...centre,
+              '--drive-rx': GAZE_DRIVE_RADIUS.x * GAZE_PULL_SCALE,
+              '--drive-ry': GAZE_DRIVE_RADIUS.y * GAZE_PULL_SCALE,
+            } as CSSProperties}
+          />
+          <div
+            className="maze-drive-area"
+            data-testid="race-drive-area"
+            aria-hidden="true"
+            style={{ ...centre, '--drive-rx': GAZE_DRIVE_RADIUS.x, '--drive-ry': GAZE_DRIVE_RADIUS.y } as CSSProperties}
+          />
+        </>
       )}
 
       {ghost && <RollingPavlos cell={ghost} maze={maze} won={ghostWon} ghost />}

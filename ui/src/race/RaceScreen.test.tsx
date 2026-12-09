@@ -3,14 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RaceScreen } from './RaceScreen'
 import type { RaceMazeData } from './raceClient'
 
-// The camera/model loop is tested elsewhere; here gaze is simply "not looking anywhere".
+// The camera/model loop is tested elsewhere; by default gaze is "not looking anywhere".
 let mockLayoutMatches = true
+let mockGazePoint: { x: number; y: number } | null = null
 vi.mock('../gaze/useGazeTracking', () => ({
   useGazeTracking: () => ({
     videoRef: { current: null },
     canvasRef: { current: null },
     gazeDirection: null,
-    gazePoint: null,
+    gazePoint: mockGazePoint,
     statusText: 'Tracking gaze',
     layoutMatches: mockLayoutMatches,
   }),
@@ -74,6 +75,8 @@ describe('RaceScreen', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     mockLayoutMatches = true
+    mockGazePoint = null
+    vi.restoreAllMocks()
   })
 
   async function createAndJoin() {
@@ -119,6 +122,19 @@ describe('RaceScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Join' }))
     FakeSocket.instances[0].receive({ type: 'error', reason: 'race_started' })
     expect(screen.getByRole('alert')).toHaveTextContent('That race has already started.')
+  })
+
+  it('steers by gaze like the solo maze: looking at a reachable cell sends the step', async () => {
+    // A 200 x 200 px board (100 px cells) at the top left of jsdom's window.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      { left: 0, top: 0, width: 200, height: 200, right: 200, bottom: 200, x: 0, y: 0, toJSON: () => ({}) } as DOMRect,
+    )
+    // Looking at the cell to the right of Pavlos (centre 150, 50).
+    mockGazePoint = { x: 150 / window.innerWidth, y: 50 / window.innerHeight }
+    const socket = await createAndJoin()
+    socket.receive(state({ '1': { row: 0, col: 0 }, '2': { row: 1, col: 0 } }))
+    expect(socket.sent.map((m) => JSON.parse(m))).toContainEqual({ type: 'move', direction: 'right' })
+    expect(screen.getByTestId('race-drive-area')).toBeInTheDocument()
   })
 
   it('offers to restore full screen when the window no longer matches the calibration', async () => {
