@@ -1,7 +1,7 @@
 # Deploying the app: Cloud Run, a published model, production monitoring
 
 ```
- Vertex AI pipeline  ──publish──▶  gs://MODELS_BUCKET/models/<version>/gazenet.onnx   (public, CORS)
+ retraining pipeline ──publish──▶  gs://MODELS_BUCKET/models/<version>/gazenet.onnx   (public, CORS)
  (or publish-model.sh)                         ▲
                                                │ browser fetches the model directly
  Cloud Run service "gaze-maze" ──serves UI──▶ browser ── runs the model on the webcam, locally
@@ -28,23 +28,23 @@ files. That decides most of what follows:
   page loads, never whether gaze tracking works. The UI beacons per-session
   aggregates, which become metrics (below).
 
-Region is `us-east1` throughout, matching `pipeline/submit.py`. Keep Artifact
-Registry, Vertex AI, the buckets and Cloud Run together.
+Region is `us-east1` throughout. Keep Artifact Registry, the buckets, the
+retraining jobs and Cloud Run together.
 
 ## One-time setup
 
-Run these from [Cloud Shell](https://shell.cloud.google.com) (it has `gcloud`
-and Docker) or anywhere with the gcloud CLI.
+The project's infrastructure is code: [`infra/`](../infra/README.md) (Pulumi)
+creates the Artifact Registry repo, the **public-read** models bucket with
+CORS so browsers may fetch from it, the private results and datasets buckets,
+the retraining pipeline and the service accounts. Follow its README, then:
 
 ```bash
 export PROJECT=<your-project-id>
-deploy/setup-gcp.sh
 export MODELS_BUCKET=$PROJECT-gaze-models REGION=us-east1
 ```
 
-This creates the Artifact Registry repo, and a **public-read** bucket for
-published models with CORS so browsers may fetch from it. It also gives
-Vertex AI's service account write access to that bucket.
+`deploy/setup-gcp.sh` did part of this by hand before Pulumi. It is kept for
+reference only; don't run it against a Pulumi-managed project.
 
 Only models go in that bucket. **Never make the data bucket public:**
 GazeCapture's license forbids redistributing the dataset.
@@ -55,8 +55,10 @@ Each version lives at `models/<version>/gazenet.onnx` with its `metrics.json`,
 and is never overwritten. That's what makes caching it forever and rolling
 back to it safe.
 
-- **From the Vertex pipeline:** the pipeline's last step publishes the run it
-  trained and logs the resulting `MODEL_URL` (see `pipeline/README.md`).
+- **From the retraining pipeline:** a model that passes validation is
+  published automatically and `models/latest.json` points to it. Publishing is
+  not deploying: choose the production model with `deploy/promote-model.sh`,
+  then deploy its `MODEL_URL` (see [`infra/README.md`](../infra/README.md)).
 - **From `model/deploy.sh` (Cloud Run job):** the script ends by overwriting
   `models/latest/gazenet.onnx` in the models bucket. 
 - **From a local training run:**
