@@ -42,7 +42,7 @@ FastAPI also serves interactive docs at `/docs`.
 Server to client:
 
 ```jsonc
-{"type": "welcome", "player": 1, "maze": {"rows": 15, "cols": 15, "walls": [...], "start": {...}, "cheese": {...}}}
+{"type": "welcome", "player": 1, "maze": {"rows": 9, "cols": 13, "walls": [...], "start": {...}, "cheese": {...}}}
 {"type": "state", "started": true, "players": {"1": {"row": 0, "col": 1}, "2": {"row": 0, "col": 0}}, "winner": null}
 {"type": "rejected", "reason": "wall"}   // also: too_fast, not_started, finished, invalid_direction, invalid_json, unknown_message
 {"type": "opponent_left"}
@@ -89,7 +89,7 @@ overridden with an environment variable of the same name:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `MAZE_ROWS`, `MAZE_COLS` | `15` | Maze size |
+| `MAZE_ROWS`, `MAZE_COLS` | `9`, `13` | Maze size (same as the solo maze) |
 | `MIN_MOVE_INTERVAL_MS` | `100` | Fastest a player may move (anti-cheat rate limit) |
 | `ALLOWED_ORIGINS` | `*` | Comma-separated websites allowed to use the server (CORS + WebSocket origin check) |
 | `ROOM_TTL_S` | `600` | Seconds before a room nobody is in is deleted |
