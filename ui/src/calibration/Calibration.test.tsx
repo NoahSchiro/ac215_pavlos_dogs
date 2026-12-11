@@ -264,6 +264,18 @@ describe('Calibration', () => {
     expect(screen.getByTestId('crosshair')).not.toHaveClass('capturing')
   })
 
+  it('moves the Esc hint with each target and keeps the prompt on screen', async () => {
+    await renderStarted()
+    const prompt = () => screen.getByTestId('calibration-prompt')
+    expect(prompt()).toHaveTextContent('Esc to cancel')
+    expect(screen.getByText('Point 1 of 9').parentElement).not.toHaveTextContent('Esc')
+    expect(prompt().style.transform).toBe('translate(-10%, 34px)')
+
+    for (let i = 0; i < 8; i++) await pressSpace()
+    expect(prompt()).toHaveTextContent('Esc to cancel')
+    expect(prompt().style.transform).toBe('translate(-90%, calc(-100% - 34px))')
+  })
+
   it('shows an error and stays on the same point when capture fails', async () => {
     mockedBurst.mockRejectedValueOnce(new Error('no frame'))
     await renderStarted()

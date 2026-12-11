@@ -241,21 +241,22 @@ export function Calibration({ onComplete, onCancel, mode = 'calibration', expect
             <div
               className="calibration-prompt"
               data-testid="calibration-prompt"
-              style={{ left: `${point.x * 100}%`, top: `${point.y * 100}%` }}
+              style={{
+                left: `${point.x * 100}%`,
+                top: `${point.y * 100}%`,
+                transform: `translate(${-point.x * 100}%, ${point.y > 0.5 ? 'calc(-100% - 34px)' : '34px'})`,
+              }}
             >
               {captureError
                 ? <span className="capture-error">{captureError}</span>
-                : <>Look at the centre, press <kbd>Space</kbd></>}
+                : <>Look at the centre, press <kbd>Space</kbd><br />Esc to cancel</>}
             </div>
           )}
           <div className="calibration-hud">
             {!layoutRef.current?.fullscreen && <p>Full screen is unavailable. Keep this window size and position unchanged.</p>}
             <div>
               <strong>Point {pointIndex + 1} of {total}</strong>
-              {' · '}
-              {capturing
-                ? <span className="capturing">Capturing, hold still</span>
-                : <span>Esc to cancel</span>}
+              {capturing && <>{' · '}<span className="capturing">Capturing, hold still</span></>}
             </div>
           </div>
         </>
