@@ -544,6 +544,10 @@ def shard_lookup(cache_dir: str | os.PathLike[str]) -> dict[str, str]:
     (``index.json``), so repeated runs -- and the train/val/test Dataset
     constructions within one run -- skip the scan entirely. Rebuilt
     automatically whenever any shard file changes.
+
+    The index stores shard file names, not paths, so a cache can be copied
+    or mounted elsewhere (the cloud pipeline copies it to local disk). Older
+    indexes that stored absolute paths are read the same way.
     """
     cache_dir = Path(cache_dir)
     shards = sorted(cache_dir.glob("*.tar"))
@@ -551,22 +555,26 @@ def shard_lookup(cache_dir: str | os.PathLike[str]) -> dict[str, str]:
         [shard.name, shard.stat().st_size, shard.stat().st_mtime_ns]
         for shard in shards
     ]
+
+    def resolve(names: dict[str, str]) -> dict[str, str]:
+        return {key: str(Path(cache_dir) / Path(name).name) for key, name in names.items()}
+
     index_path = cache_dir / "index.json"
     if index_path.is_file():
         saved = json.loads(index_path.read_text(encoding="utf-8"))
         if saved["fingerprint"] == fingerprint:
-            return saved["lookup"]
+            return resolve(saved["lookup"])
 
     lookup: dict[str, str] = {}
     for shard in shards:
         for name in shard_index(str(shard)):
             if name.endswith(".json"):
-                lookup[name[: -len(".json")]] = str(shard)
+                lookup[name[: -len(".json")]] = shard.name
     index_path.write_text(
         json.dumps({"fingerprint": fingerprint, "lookup": lookup}),
         encoding="utf-8",
     )
-    return lookup
+    return resolve(lookup)
 
 
 def read_webdataset_sample(shard: str, key: str) -> dict[str, Any]:

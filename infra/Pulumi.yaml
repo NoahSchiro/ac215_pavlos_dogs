@@ -1,0 +1,6 @@
+name: gaze-infra
+description: GCP infrastructure for the gaze maze (model bucket, training pipeline)
+runtime:
+  name: python
+  options:
+    toolchain: uv
