@@ -146,3 +146,50 @@ Unchanged: `docker compose up` serves the UI on http://localhost:8080 with
 the model bundled in the image (`git lfs pull` first). The same image honours
 `MODEL_URL`, `TELEMETRY` and `PORT` if you set them. Telemetry lines print to
 `docker compose logs ui`.
+
+## Frontend CD on GKE
+
+Pull requests run CI only. On a push to `master` (including a merged PR),
+[CI](../.github/workflows/ci.yml) publishes the frontend image tagged with
+the full commit SHA after all five checks pass. With GKE enabled, the next
+job deploys that exact image. It leaves Cloud Run and the race server alone.
+Frontend CD never starts training or changes `MODEL_URL`. To promote a model,
+update the published model URL through the cluster configuration separately.
+
+### Enable a deployment window
+
+1. Provision the cluster and initial UI resources first. CD expects cluster
+   `gaze` in `GCP_PROJECT` and `GCP_REGION` (currently `us-east1`), namespace
+   `gaze`, Deployment `gaze-ui`, container `ui` on port 8080, and an HTTP
+   Gateway named `gaze-ui` with a public address.
+2. Reuse the Actions repository variables `GCP_PROJECT`, `GCP_REGION`,
+   `WIF_PROVIDER` and `DEPLOYER_SA` used for publishing. The federated
+   deployer also needs cluster access, permission to read and patch the
+   Deployment, watch the rollout, list pods, port-forward and read the
+   Gateway. The cluster must be able to pull the published image.
+3. Under **Settings → Secrets and variables → Actions → Variables**, set
+   `GKE_DEPLOY_ENABLED` to `true` before merging. Changing the variable alone
+   does not start a run. Set it to `false` before teardown and let any active
+   deployment finish. When false or unset, CI and publishing still run.
+
+### Verify and recover
+
+Rollouts run one at a time. A run skips the update if its SHA is no longer
+the tip of `master`. Open **Actions → CI → Deploy frontend to GKE** for logs
+and the run summary for the previous and requested images. After rollout,
+Playwright checks model loading and gaze tracking through a loopback
+port-forward on the Linux runner. This gives the camera a secure origin.
+A separate request checks the public Gateway's `/healthz` response.
+
+A failed rollout or smoke test fails the job. Inspect the live image and
+logs before a manual rollback, especially if a newer deployment has run.
+With kubectl connected to the intended cluster, use the previous image
+from the run summary and verify recovery.
+
+```bash
+kubectl -n gaze get deployment gaze-ui -o wide
+kubectl -n gaze logs deployment/gaze-ui -c ui --tail=100
+PREVIOUS_IMAGE='<previous full image reference from the run summary>'
+kubectl -n gaze set image deployment/gaze-ui "ui=$PREVIOUS_IMAGE"
+kubectl -n gaze rollout status deployment/gaze-ui --timeout=10m
+```
