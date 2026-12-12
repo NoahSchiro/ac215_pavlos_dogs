@@ -3,7 +3,7 @@
 # Ships the new training code to the pipeline's Cloud Run Jobs and starts the
 # "retrain" Cloud Workflow (preprocess -> train -> validate -> publish).
 # Training costs money, so the job waits for a reviewer to approve it in the
-# "training" environment before anything reaches GCP. New dataset versions
+# "retrain" environment before anything reaches GCP. New dataset versions
 # start the same workflow from GCP directly (see infra/README.md).
 #
 # Repo variables used: GCP_PROJECT, GCP_REGION, WIF_PROVIDER, RETRAINER_SA.
@@ -36,7 +36,7 @@ jobs:
   retrain:
     name: Build training image and start retraining
     runs-on: ubuntu-latest
-    environment: training
+    environment: retrain
     permissions:
       contents: read
       id-token: write

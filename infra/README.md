@@ -82,7 +82,7 @@ deploy/promote-model.sh <version>       # promote (or roll back to) a version
 - **Code change:** merging a PR that touches `model/src/**`, `train.py`,
   `pipeline.py`, the Dockerfile or the dependencies runs
   [`retrain.yml`](../.github/workflows/retrain.yml). It waits for a reviewer
-  in the `training` environment, then builds the training image, points the
+  in the `retrain` environment, then builds the training image, points the
   jobs at it and starts the workflow on the latest dataset version. It can
   also be started from the Actions tab (smoke or full).
 - **By hand:** `gcloud workflows run retrain --location us-east1 --data '{"mode": "smoke"}'`.
@@ -93,7 +93,7 @@ Only one run at a time: a run that starts while another is active returns
 
 ### GitHub setup (repo admin, once)
 
-- Environment `training` (Settings → Environments) with required reviewers.
+- Environment `retrain` (Settings → Environments) with required reviewers.
 - Repo variables (Settings → Secrets and variables → Actions → Variables):
   `GCP_PROJECT`, `GCP_REGION`, `WIF_PROVIDER` and `RETRAINER_SA`, from
   `pulumi stack output wif_provider` and `retrainer_service_account`.
