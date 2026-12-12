@@ -1,0 +1,106 @@
+# Kubernetes manifest for the UI applied by deploy/deploy-ui.sh.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gaze
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gaze-ui-config
+  namespace: gaze
+data:
+  PORT: "8080"
+  MODEL_URL: "${MODEL_URL}"
+  TELEMETRY: "${TELEMETRY}"
+  APP_VERSION: "${APP_VERSION}"
+  RACE_SERVER_URL: "${RACE_SERVER_URL}"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gaze-ui
+  namespace: gaze
+  labels:
+    app: gaze-ui
+spec:
+  # This says 1 replica but because we are using autoscale, it can create > 1
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gaze-ui
+  template:
+    metadata:
+      labels:
+        app: gaze-ui
+      annotations:
+        config-hash: "${CONFIG_HASH}"
+    spec:
+      containers:
+        - name: ui
+          image: "${IMAGE}"
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: gaze-ui-config
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+          resources:
+            requests:
+              cpu: "1"
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 256Mi
+---
+# Expose port on the deployment
+apiVersion: v1
+kind: Service
+metadata:
+  name: gaze-ui
+  namespace: gaze
+spec:
+  selector:
+    app: gaze-ui
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+# One external Application Load Balancer in front of the Service.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: gaze-ui
+  namespace: gaze
+spec:
+  gatewayClassName: gke-l7-global-external-managed
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+# Exposes the Service to the internet
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: gaze-ui
+  namespace: gaze
+spec:
+  parentRefs:
+    - name: gaze-ui
+  rules:
+    - backendRefs:
+        - name: gaze-ui
+          port: 80

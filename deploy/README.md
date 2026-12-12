@@ -1,40 +1,29 @@
-# Deploying the app: Cloud Run, a published model, production monitoring
-
-```
- Vertex AI pipeline  ──publish──▶  gs://MODELS_BUCKET/models/<version>/gazenet.onnx   (public, CORS)
- (or publish-model.sh)                         ▲
-                                               │ browser fetches the model directly
- Cloud Run service "gaze-maze" ──serves UI──▶ browser ── runs the model on the webcam, locally
-   nginx, MODEL_URL=<that URL>                 │
-        ▲                                      │ aggregate telemetry beacons (/t)
-        └──────── stdout JSON ◀────────────────┘
-                     │
-            Cloud Logging ──▶ log-based metrics ──▶ Cloud Monitoring (charts, alert)
-```
+# Deploying the app
 
 Inference happens in the user's browser, so the server only serves static
 files. That decides most of what follows:
 
-- **Cloud Run *service*, not a Cloud Run *function*.** The app is a container
-  serving files (nginx), which is exactly what a service runs. Functions
-  deploy request-handling code from source. There is no request handler here,
-  and one would put an inference round trip where none is needed.
-- **The model is runtime configuration.** One UI image serves any model: the
+- **A plain Deployment behind a Service and a Gateway.** The app is a container
+  serving files (nginx), which is exactly what a Deployment does. Traffic
+  enters through a `Gateway` + `HTTPRoute` rather than an Ingress.
+- **The model is a runtime configuration.** One UI image serves any model: the
   browser reads `MODEL_URL` from `/config.json`, which nginx renders from the
-  container's environment at startup. Promoting a newly trained model is a
-  redeploy with a different `MODEL_URL`, not a rebuild, and rolling back is
-  switching to the previous revision.
-- **Monitoring has to come from the browser.** Cloud Run's request logs show
-  page loads, never whether gaze tracking works. The UI beacons per-session
-  aggregates, which become metrics (below).
+  container's environment at startup. The environment comes from a ConfigMap.
+  A ConfigMap change alone does not restart pods, so deploy/deploy-ui.sh also
+  hashes the config values into the deployment's `config-hash` annotation.
+- **No pod touches Google APIs.** The browser fetches the model straight from
+  the public bucket, so nothing in the cluster needs GCP IAM: no workload
+  identity, no service accounts wired up.
+- **Monitoring is optional and comes from the browser.** Cloud logs show page
+  loads, never whether gaze tracking works. The UI beacons per-session
+  aggregates to nginx's `/t`, one JSON line on stdout each; GKE ships
+  container stdout to Cloud Logging by default. Setting `TELEMETRY=false` on
+  a deploy mutes the beacons entirely.
 
 Region is `us-east1` throughout, matching `pipeline/submit.py`. Keep Artifact
-Registry, Vertex AI, the buckets and Cloud Run together.
+Registry, Vertex AI, the buckets and the cluster together.
 
 ## One-time setup
-
-Run these from [Cloud Shell](https://shell.cloud.google.com) (it has `gcloud`
-and Docker) or anywhere with the gcloud CLI.
 
 ```bash
 export PROJECT=<your-project-id>
@@ -42,23 +31,21 @@ deploy/setup-gcp.sh
 export MODELS_BUCKET=$PROJECT-gaze-models REGION=us-east1
 ```
 
-This creates the Artifact Registry repo, and a **public-read** bucket for
-published models with CORS so browsers may fetch from it. It also gives
-Vertex AI's service account write access to that bucket.
-
-Only models go in that bucket. **Never make the data bucket public:**
-GazeCapture's license forbids redistributing the dataset.
+This will create
+* the Artifact Registry repo, 
+* a **public-read** bucket for published models,
+* write access to that bucket for Vertex AI's service account, and
+* a **GKE Autopilot cluster** named `gaze` (takes several minutes on first run)
 
 ## Publish a model
 
 Each version lives at `models/<version>/gazenet.onnx` with its `metrics.json`,
-and is never overwritten. That's what makes caching it forever and rolling
-back to it safe.
+and is never overwritten.
 
 - **From the Vertex pipeline:** the pipeline's last step publishes the run it
   trained and logs the resulting `MODEL_URL` (see `pipeline/README.md`).
 - **From `model/deploy.sh` (Cloud Run job):** the script ends by overwriting
-  `models/latest/gazenet.onnx` in the models bucket. 
+  `models/latest/gazenet.onnx` in the models bucket.
 - **From a local training run:**
   ```bash
   deploy/publish-model.sh model/checkpoints/20261107-120000
@@ -71,22 +58,34 @@ back to it safe.
 MODEL_URL=https://storage.googleapis.com/... deploy/deploy-ui.sh
 ```
 
-This builds the image with Cloud Build and deploys it as a new revision.
-Cloud Build is used rather than a local `docker build` because Cloud Run
-requires linux/amd64, and an Apple Silicon Mac builds arm64 by default.
+This builds the image with Cloud Build and pushes it to Artifact Registry
+(Cloud Build is still the linux/amd64 guard: a local build on an Apple
+Silicon Mac would produce arm64), renders `deploy/deploy.yaml` with envsubst,
+and applies it. The first deploy takes ~10 minutes (nodes get provisioned,
+then the Gateway gets an IP); later deploys are a rolling pod swap.
+
+Optional per-deploy knobs: `RACE_SERVER_URL` (see [Race server](#race-server-optional))
+and `TELEMETRY=false` (no monitoring).
 
 Then check the live deployment the way a user would:
 
 ```bash
-deploy/smoke-test.sh https://gaze-maze-<hash>-ue.a.run.app
+deploy/smoke-test.sh http://<gateway-ip>
 ```
 
-To roll back, list the revisions with `gcloud run revisions list --service
-gaze-maze` and pin traffic to an earlier one:
+**Rolling back.** Image tags are git short SHAs and Artifact Registry keeps
+them all, so every past build is still available without rebuilding.
 
-```bash
-gcloud run services update-traffic gaze-maze --to-revisions <revision>=100
-```
+- *Bad build:* `kubectl -n gaze rollout undo deployment/gaze-ui` brings back
+  the previous image. Further back: `kubectl -n gaze rollout history
+  deployment/gaze-ui`, then `undo --to-revision=<n>`.
+- *Bad model or config:* rerun `deploy-ui.sh` with the previous `MODEL_URL`.
+  Versions are immutable, so the old URL still resolves. (Rollout undo alone
+  is not enough here: it reverts the pod template but not the ConfigMap,
+  which is why config rollbacks go through the script — its config-hash
+  annotation makes the apply roll pods.)
+- *Deploying an old build from source:* `git checkout <sha>` first — the
+  script tags with the current short SHA, so the tag then matches the code.
 
 ## Smoke test
 
@@ -103,12 +102,10 @@ failing to load in the built bundle, every frame `pose_failed`) shipped
 through all of them. Against that build this test fails; against the fix it
 passes.
 
-## Production monitoring
+## Production monitoring (optional)
 
-```bash
-deploy/setup-monitoring.sh                      # metrics, plus an alert with no recipient
-ALERT_CHANNEL=projects/$PROJECT/notificationChannels/<id> deploy/setup-monitoring.sh
-```
+`TELEMETRY=false deploy-ui.sh` runs without monitoring. Otherwise every gaze
+session beacons aggregates like this:
 
 **What leaves the browser.** Counts, rates and timings per session, under a
 random per-page id. No frames, no landmarks, no gaze coordinates.
@@ -127,18 +124,49 @@ caller is measured the same way and no screen needs instrumenting.
 nginx validates every numeric field before logging. A malformed beacon can't
 break or forge a log line: it is logged with zeros.
 
-**Metrics** (`logging.googleapis.com/user/…`), all split by model version:
+The JSON lines reach Cloud Logging with no setup — GKE ships container stdout
+by default. **The log-based metric definitions in `deploy/monitoring/` are
+still written for Cloud Run's log shape** (`resource.type="cloud_run_revision"`,
+fields parsed directly out of `jsonPayload`), and GKE wraps each stdout line
+as a string in `jsonPayload.log` under `resource.type="k8s_container"`. Until
+their filters are rewritten, `setup-monitoring.sh` has nothing to aggregate;
+treat it as the follow-up if you want charts and the load-error alert.
 
-| Metric | Answers |
+| Metric (after that rewrite) | Answers |
 | --- | --- |
 | `gaze_track_rate` | Is tracking working for people? It falls when faces stop being found or a model regresses. |
 | `gaze_inference_latency` | How responsive is control? It's per-frame browser time, preprocessing plus ONNX. |
 | `gaze_model_load_errors` | Can browsers load the model at all? **Alerted on.** |
 | `gaze_sessions` | Usage, and the denominator for the error rate. |
 
-In Metrics Explorer, chart `gaze_track_rate` with the 50th percentile, grouped
-by `model`, to compare a new model against the old one in production.
-Cloud Run's own metrics (request count, latency, instance count) need no setup.
+## Race server (optional)
+
+The UI supports a multiplayer race mode, but nothing here deploys a race
+server. `RACE_SERVER_URL=<url> deploy-ui.sh` points the UI at one you deployed
+yourself; unset, race mode falls back to the UI's default
+(`http://localhost:8000`), and the script prints a note to that effect.
+
+If you want it on the cluster, it is a small addition — one Deployment and
+Service behind the same Gateway (its own hostname on an HTTPRoute) — with
+three constraints that come from its
+code: exactly one replica (rooms live in one process's memory), `strategy:
+Recreate` (a rolling update just moves the outage), and a longer load-balancer
+idle timeout (a `BackendConfig`; the default ~30 s kills a quiet websocket
+mid-game). Race endpoints live under `/rooms`, so it needs its own host rule
+or a `--root-path` prefix. Over plain HTTP the browser may open `ws://` to it;
+once TLS exists on the UI, the race path needs `wss://` through the same load
+balancer, or browsers on the HTTPS page will block it as mixed content.
+
+## Teardown
+
+```bash
+PROJECT=$PROJECT deploy/cleanup.sh
+```
+
+Deletes the gaze namespace (pods, service, gateway and load balancer) and then
+the cluster.
+
+The models, bucket, and Artifact Registry all are kept on purpose
 
 ## Running locally
 
