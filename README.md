@@ -187,11 +187,14 @@ deploy/smoke-test.sh http://<gateway-ip>
 
 ```bash
 kubectl -n gaze get deployment gaze-ui                    # starts at 1 replica
-kubectl -n gaze scale deployment/gaze-ui --replicas=3     # scale up
+kubectl -n gaze scale deployment/gaze-ui --replicas=2     # scale up
 kubectl -n gaze get pods                                  # the new pods
 kubectl -n gaze scale deployment/gaze-ui --replicas=1     # scale back down
 ```
-![](./deploy/assets/kube_proof.png)
+
+Scaling from one replica to two and back to one on the cluster:
+
+![Terminal output: one gaze-ui pod running, scaling to two replicas with two pods running, then scaling back to one replica with one pod running](./deploy/assets/kube_proof.png)
 
 ### CI/CD
 
@@ -224,7 +227,7 @@ kubectl -n gaze scale deployment/gaze-ui --replicas=1     # scale back down
 **Browser and network**
 
 - Supported browsers are current Chrome and Safari.
-- Browsers only allow webcam access over HTTPS or on `localhost`. The Kubernetes Gateway currently serves plain HTTP on an IP address, so [confirm with the team: whether the cluster address has TLS, and which URL is the public one].
+- Browsers only allow webcam access over HTTPS or on `localhost`. The Kubernetes Gateway serves plain HTTP on an IP address, so the camera, and with it gaze tracking, is not available at the cluster address; the game falls back to arrow keys there. The public app is served from Cloud Run over HTTPS. Adding a domain name and a TLS certificate to the Gateway would remove this limitation.
 - The first visit downloads the 46 MB model, which is slow on a weak connection.
 
 **Multiplayer**
@@ -244,6 +247,5 @@ kubectl -n gaze scale deployment/gaze-ui --replicas=1     # scale back down
 
 ## Links
 
-* **Video presentation**: youtube.com/watch?v=uYBXiTqTNws&feature=youtu.be
-* **Blog post**: [link] NOAH ADD**x
->>>>>>> a11285f969fc409250760e045eadd5bb18df3190
+* **Video presentation**: https://www.youtube.com/watch?v=uYBXiTqTNws
+* **Blog post**: https://medium.com/@noahschiro_81378/look-ma-no-hands-a-look-into-hands-free-computer-input-mediums-45ad3200970e?sharedUserId=noahschiro_81378
