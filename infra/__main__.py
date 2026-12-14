@@ -2,6 +2,7 @@
 
 import pulumi
 
+import cluster
 import foundation
 import github
 import pipeline
@@ -25,6 +26,12 @@ ci = github.build(
     registry=base.registry,
     repo_id=config.require("githubRepoId"),
     branch=config.get("deployBranch") or "master",
+    depends_on=list(base.apis),
+)
+
+gke = cluster.build(
+    region=region,
+    name=config.get("clusterName") or "gaze",
     depends_on=list(base.apis),
 )
 
@@ -56,3 +63,4 @@ pulumi.export("deployer_service_account", ci.deployer_sa.email)
 pulumi.export("datasets_bucket", retrain.datasets_bucket.name)
 pulumi.export("retrain_workflow", retrain.workflow.name)
 pulumi.export("retrainer_service_account", retrain.retrainer_sa.email)
+pulumi.export("gke_cluster", gke.name)
