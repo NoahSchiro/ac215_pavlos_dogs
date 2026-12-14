@@ -4,9 +4,11 @@ import os
 from dataclasses import dataclass
 
 # race maze size, in cells. server sends the maze to both players, so this
-# decides what they see (the UI's MAZE_ROWS/MAZE_COLS only affect solo mode)
-MAZE_ROWS = 15
-MAZE_COLS = 15
+# decides what they see. same as the solo maze (ui/src/config.ts): big cells,
+# because gaze is imprecise and race steering now uses the solo drive area,
+# and wider than tall because horizontal gaze is more accurate
+MAZE_ROWS = 9
+MAZE_COLS = 13
 
 # fastest a player may move, in milliseconds (anti-cheat). The UI sends a move
 # every 160 ms (KEYBOARD_MOVE_INTERVAL_MS / GAZE_MOVE_INTERVAL_MS) so normal

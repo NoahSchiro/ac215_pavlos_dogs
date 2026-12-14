@@ -6,7 +6,7 @@ import { TEST_CAMERA, testSession } from '../calibration/fixtures/testSession'
 import { getLandmarker } from '../vision/utils'
 import { loadGazeModel, predictGaze } from '../vision/model'
 import { GazeKalmanFilter } from '../gaze/kalman'
-import { GAZE_PREDICTION_INTERVAL_MS, GAZE_SMOOTHING } from '../config'
+import { GAZE_PREDICTION_INTERVAL_MS, GAZE_SMOOTHING, GAZE_VERTICAL_OFFSET } from '../config'
 
 vi.mock('../calibration/useCamera', () => ({ useCamera: vi.fn() }))
 vi.mock('../vision/utils', () => ({ getLandmarker: vi.fn() }))
@@ -130,7 +130,8 @@ test('feeds a matching personal correction to maze movement', async () => {
   await act(async () => { render(<MazeScreen onBack={vi.fn()} calibration={testSession()} />) })
   await startGame()
   expect(screen.getByTestId('maze-gaze')).toHaveTextContent('0.80')
-  expect(screen.getByTestId('gaze-crosshair')).toHaveStyle({ left: '80%', top: '50%' })
+  expect(screen.getByTestId('gaze-crosshair')).toHaveStyle({ left: '80%' })
+  expect(parseFloat(screen.getByTestId('gaze-crosshair').style.top) / 100).toBeCloseTo(0.5 + GAZE_VERTICAL_OFFSET, 12)
   expect(predictGaze).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.anything(), {
     focalLengthPx: 640, principalPoint: { x: 320, y: 240 },
   })
@@ -151,8 +152,9 @@ test.each(['face_not_detected', 'pose_failed', 'throw', 'non-finite', 'not-ready
 
 test.each([true, false])('uses the same Kalman output for crosshair and movement (calibrated: %s)', async (calibrated) => {
   const filter = new GazeKalmanFilter(GAZE_SMOOTHING)
-  const first = { x: calibrated ? 0.8 : 0.2, y: 0.5 }
-  const second = { x: calibrated ? 0.6 : 0.35, y: 0.5 }
+  const y = calibrated ? 0.5 + GAZE_VERTICAL_OFFSET : 0.5
+  const first = { x: calibrated ? 0.8 : 0.2, y }
+  const second = { x: calibrated ? 0.6 : 0.35, y }
   const time = performance.now()
   filter.update(first, time)
   const expected = filter.update(second, time + GAZE_PREDICTION_INTERVAL_MS)!

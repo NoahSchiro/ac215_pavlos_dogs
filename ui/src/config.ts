@@ -85,10 +85,13 @@ export function mazeCellFraction(viewport: { width: number; height: number }): n
 }
 
 /**
- * Maximum on-screen race maze size. The race screen stacks a title, legend,
- * status line and Back button around the maze, so it leaves more height free.
+ * Maximum on-screen race maze width, for a board of `rows` x `cols` square
+ * cells. The race screen stacks a title, legend, status line and Back button
+ * around the maze, so it leaves more height free than the solo maze.
  */
-export const RACE_MAZE_DISPLAY_SIZE = 'min(94vw, calc(100dvh - 260px))'
+export function raceMazeDisplaySize(rows: number, cols: number): string {
+  return `min(94vw, calc((100dvh - 260px) * ${cols} / ${rows}))`
+}
 
 /** Pavlos's size, as a percentage of one maze cell. */
 export const PLAYER_SIZE_PERCENT = 75
@@ -213,6 +216,9 @@ export const GAZE_SMOOTHING = {
   // point to the edge of GAZE_PADDING.
   margin: GAZE_PADDING + RECENTER.maxShift,
 }
+
+/** Added to calibrated gaze y (screen fraction) before clamping. Experimental, tuned on one setup; 0 disables. */
+export const GAZE_VERTICAL_OFFSET = 0.14
 
 /** How long the gaze crosshair takes to glide to each new position, in milliseconds. */
 export const CROSSHAIR_GLIDE_MS = 450

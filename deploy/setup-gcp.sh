@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# SUPERSEDED by infra/ (Pulumi), which now creates all of this and grants
-# write access to the models bucket only to the gaze-publish service account.
-# Kept for reference; don't run it against a Pulumi-managed project (it
-# would re-grant the Compute Engine default account write access).
+# SUPERSEDED by infra/ (Pulumi), which now creates all of this, including
+# the GKE cluster, and grants write access to the models bucket only to the
+# gaze-publish service account. Kept for reference; don't run it against a
+# Pulumi-managed project (it would re-grant the Compute Engine default account
+# write access).
 #
-# One-time setup of the GCP project for training and serving. Safe to re-run.
+# One-time setup of the GCP project for serving. Safe to re-run.
 #
 #   PROJECT=my-project deploy/setup-gcp.sh
 #
@@ -15,6 +16,8 @@
 #     GazeCapture's license forbids redistributing it.
 #   - write access to that bucket for the service account Vertex AI runs as,
 #     so the pipeline's publish step can write to it
+#   - a GKE Autopilot cluster the UI runs on (deploy/deploy.yaml). Pods are
+#     billed for what they request while they run.
 set -euo pipefail
 : "${PROJECT:?set PROJECT to your GCP project id}"
 REGION="${REGION:-us-east1}"
@@ -25,6 +28,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 echo "enabling APIs"
 gcloud services enable --project "$PROJECT" \
   run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com \
+  container.googleapis.com \
   aiplatform.googleapis.com logging.googleapis.com monitoring.googleapis.com
 
 if ! gcloud artifacts repositories describe "$REPO" --project "$PROJECT" --location "$REGION" >/dev/null 2>&1; then
@@ -43,15 +47,26 @@ gcloud storage buckets add-iam-policy-binding "gs://$MODELS_BUCKET" \
   --member allUsers --role roles/storage.objectViewer >/dev/null
 gcloud storage buckets update "gs://$MODELS_BUCKET" --cors-file "$HERE/gcs-cors.json"
 
-# Vertex AI pipelines run as the Compute Engine default service account
-# unless submit.py is given another.
 SA="${PIPELINE_SA:-$(gcloud projects describe "$PROJECT" --format 'value(projectNumber)')-compute@developer.gserviceaccount.com}"
 echo "letting $SA write models"
 gcloud storage buckets add-iam-policy-binding "gs://$MODELS_BUCKET" \
   --member "serviceAccount:$SA" --role roles/storage.objectAdmin >/dev/null
 
+CLUSTER="${CLUSTER:-gaze}"
+if ! gcloud container clusters describe "$CLUSTER" --region "$REGION" --project "$PROJECT" >/dev/null 2>&1; then
+  echo "creating Autopilot cluster $CLUSTER in $REGION (takes several minutes)"
+  gcloud container clusters create-auto "$CLUSTER" --project "$PROJECT" --region "$REGION"
+fi
+
+echo "fetching cluster credentials for kubectl"
+gcloud container clusters get-credentials "$CLUSTER" --region "$REGION" --project "$PROJECT"
+if ! command -v gke-gcloud-auth-plugin >/dev/null 2>&1; then
+  echo "note: kubectl talks to GKE through gke-gcloud-auth-plugin; install it:"
+  echo "  gcloud components install gke-gcloud-auth-plugin"
+fi
+
 cat <<EOF
 
 done. For the rest of the deploy:
-  export PROJECT=$PROJECT REGION=$REGION MODELS_BUCKET=$MODELS_BUCKET
+  export PROJECT=$PROJECT REGION=$REGION MODELS_BUCKET=$MODELS_BUCKET CLUSTER=$CLUSTER
 EOF

@@ -147,3 +147,12 @@ def test_a_started_race_cannot_be_joined_after_a_player_leaves(client):
         assert p1.receive_json() == {"type": "opponent_left"}
         with client.websocket_connect(f"/rooms/{code}/ws") as late:
             assert late.receive_json() == {"type": "error", "reason": "race_started"}
+
+
+def test_default_race_maze_matches_the_solo_maze_size():
+    # 9 x 13 like the solo maze: big cells for the gaze drive area
+    with TestClient(create_app(Settings())) as c:
+        code = create_room(c)
+        with c.websocket_connect(f"/rooms/{code}/ws") as ws:
+            maze = ws.receive_json()["maze"]
+            assert (maze["rows"], maze["cols"]) == (9, 13)

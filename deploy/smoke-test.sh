@@ -11,9 +11,15 @@ PLAYWRIGHT_IMAGE=mcr.microsoft.com/playwright:v1.52.0-noble
 RUN=(docker run --rm
   -v "$ROOT/ui/e2e/smoke.mjs:/smoke/smoke.mjs:ro"
   -v "$ROOT/ui/src/vision/fixtures/face.jpg:/smoke/face.mjpeg:ro")
+# The container shell receives the target URL as $0.
+# shellcheck disable=SC2016
 SMOKE='cd /tmp && cp /smoke/smoke.mjs . && npm i -s --no-audit --no-fund playwright@1.52.0 >/dev/null && node smoke.mjs "$0" /smoke/face.mjpeg'
 
 if [[ $# -gt 0 ]]; then
+  # Reach the runner's loopback-only kubectl port-forward on Linux.
+  if [[ "$1" == http://localhost:* && "$(uname -s)" == Linux ]]; then
+    RUN+=(--network host)
+  fi
   "${RUN[@]}" "$PLAYWRIGHT_IMAGE" sh -c "$SMOKE" "$1"
   exit
 fi

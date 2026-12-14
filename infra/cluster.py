@@ -6,8 +6,9 @@ new images on every merge to master (deploy/rollout-ui.sh). The deployer
 service account already has roles/container.developer (github.py).
 
 Autopilot bills the cluster fee plus what running pods request, so the cluster
-is not protected: delete it by removing it from __main__.py and running
-`pulumi up` when it is no longer needed.
+is not protected. To delete it, run deploy/cleanup.sh first (it removes the
+Gateway's load balancer, which would otherwise be orphaned and keep billing),
+then remove it from __main__.py and run `pulumi up`.
 """
 
 import pulumi
