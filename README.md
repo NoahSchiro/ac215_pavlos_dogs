@@ -86,3 +86,7 @@ npm test -- --project app --coverage   # jsdom-only project, as CI runs it
 deploy/smoke-test.sh                     # build ui/ and test that image
 deploy/smoke-test.sh https://<service>   # test a live deployment
 ```
+
+## Deployment
+
+Please see the [deploy README](./deploy/README.md) for instructions on how to deploy.
