@@ -38,7 +38,9 @@ const note = (s) => { if (timeline.at(-1)?.[1] !== s) timeline.push([((Date.now(
 
 const t0 = Date.now()
 await page.goto(url, { waitUntil: 'load', timeout: 120_000 })
-await page.locator('button.home-card').first().click()
+await page.getByRole('button', { name: /^Maze\b/ }).click()
+await page.getByRole('button', { name: /^Single player\b/ }).click()
+await page.getByRole('button', { name: 'Start game', exact: true }).click()
 
 let tracking = false
 while (!tracking && Date.now() - t0 < TRACK_TIMEOUT_S * 1000) {
