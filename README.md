@@ -1,6 +1,6 @@
 # Gaze Maze: webcam gaze estimation in the browser
 
-Final project for AC215 at Harvard, Fall 2026. Gaze Maze estimates where you are looking on the screen from an ordinary laptop webcam, and lets you steer a ball through a maze with your eyes. The gaze model runs entirely in the browser, so webcam images never leave the device.
+Final project for AC215 at Harvard, Fall 2026. Gaze Maze estimates where you are looking on the screen from an ordinary laptop webcam, and lets you steer a character through a maze with your eyes. The gaze model runs entirely in the browser, so webcam images never leave the device.
 
 **Live app:** https://gaze-maze-565330594360.us-east1.run.app
 
@@ -102,7 +102,7 @@ cd model && uv sync
 ### Race server API
 
 ```bash
-curl -X POST http://localhost:8000/rooms     
+curl -X POST http://localhost:8000/rooms      # returns {"code": "ABCD"}
 curl http://localhost:8000/rooms/ABCD         # room status
 curl http://localhost:8000/health
 ```
@@ -159,7 +159,7 @@ Not covered by automated tests:
 
 ## Deployment
 
-The app is deployed to a GKE Autopilot cluster. Full details, including rollback and teardown, are in the [deploy README](./deploy/README.md). In short:
+The UI is deployed in two places: on Cloud Run, which serves the public app over HTTPS, and on a GKE Autopilot cluster, described below. Full details, including rollback and teardown, are in the [deploy README](./deploy/README.md). In short:
 
 ```bash
 # 1. One-time setup: Artifact Registry repo, public models bucket, and the GKE cluster "gaze"
@@ -198,17 +198,19 @@ Scaling from one replica to two and back to one on the cluster:
 
 ### CI/CD
 
-[`.github/workflows/ci.yml`](./.github/workflows/ci.yml) runs lint, type checks, tests and container builds for `model/`, `ui/` and `race_server/` on every pull request. After CI passes on `master`, the `publish-ui` job pushes the frontend image to Artifact Registry. [Confirm before submitting: the job that rolls the new image out to the cluster is on the `ms5-cd-gke` branch.]
+[`.github/workflows/ci.yml`](./.github/workflows/ci.yml) runs lint, type checks, tests and container builds for `model/`, `ui/` and `race_server/` on every pull request. After CI passes on `master`, the `publish-ui` job pushes the frontend image to Artifact Registry, and the `deploy-ui` job rolls it out to the GKE cluster with [`deploy/rollout-ui.sh`](./deploy/rollout-ui.sh). The rollout updates the deployment's image, waits for the new pods, runs the browser smoke test against a pod, and checks the public health endpoint. The deploy job runs when the repository variable `GKE_DEPLOY_ENABLED` is set to `true`.
 
 ### Model retraining and validation
 
-[Confirm before submitting: this pipeline is on the `pulumi-infra` branch.] New data, or a merged change to the model code, starts a pipeline that preprocesses the data, trains, and validates the new model on a held-out participant. A model is published only if it passes these checks:
+Retraining is automated, with its cloud infrastructure declared with Pulumi in [`infra/`](./infra/README.md). A run starts when a new dataset version is uploaded (`deploy/upload-dataset.sh`) or when a change to the model code is merged ([`retrain.yml`](./.github/workflows/retrain.yml)). It preprocesses the data, trains, and validates the new model on a held-out participant. A model is published only if it passes these checks:
 
 | Check | Threshold |
 | --- | --- |
 | Mean screen-fraction error after calibration | at most 0.10 |
 | Compared with the production model on the same test set | at most 5% worse |
 | Input and output names and shapes | must match what the browser feeds the model |
+
+Published models are versioned and never overwritten. Promoting one to production, or rolling back, is `deploy/promote-model.sh <version>`.
 
 ## Known issues and limitations
 
@@ -248,4 +250,4 @@ Scaling from one replica to two and back to one on the cluster:
 ## Links
 
 * **Video presentation**: https://www.youtube.com/watch?v=uYBXiTqTNws
-* **Blog post**: https://medium.com/@noahschiro_81378/look-ma-no-hands-a-look-into-hands-free-computer-input-mediums-45ad3200970e?sharedUserId=noahschiro_81378
+* **Blog post**: https://medium.com/@noahschiro_81378/look-ma-no-hands-a-look-into-hands-free-computer-input-mediums-45ad3200970e
