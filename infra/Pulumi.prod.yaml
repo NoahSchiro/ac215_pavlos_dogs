@@ -1,0 +1,21 @@
+config:
+  gcp:project: nodal-magnet-509121-i1
+  gcp:region: us-east1
+  # Private bucket with the raw datasets. Pulumi grants the pipeline access to
+  # it but never manages the bucket itself, so it can never be made public
+  # from here (GazeCapture's license forbids redistribution).
+  gaze-infra:dataBucket: ac215-gaze-data-rh
+  # Already exist (created by the old deploy/setup-gcp.sh); adopted on the
+  # first `pulumi up` instead of being recreated.
+  gaze-infra:importExisting: "true"
+  # GitHub Actions may act in this project only from this repository
+  # (NoahSchiro/ac215_pavlos_dogs, pinned by numeric id) and this branch.
+  gaze-infra:githubRepoId: "1370670938"
+  gaze-infra:deployBranch: master
+  # Training image the pipeline jobs are created with. GitHub Actions points
+  # the jobs at a new image whenever training code changes on master.
+  gaze-infra:trainImage: us-east1-docker.pkg.dev/nodal-magnet-509121-i1/gaze/gaze-model:bootstrap
+  # No GPU quota on this project (free trial): train on CPU.
+  gaze-infra:trainCpu: "8"
+  gaze-infra:trainMemory: 32Gi
+encryptionsalt: v1:epWbWs0dMxo=:v1:pSfWax0sO2dmc85Z:b4l3PqNCfZfZfIO0sCVeVDmxl+9acQ==

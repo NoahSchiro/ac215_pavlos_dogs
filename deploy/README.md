@@ -20,30 +20,38 @@ files. That decides most of what follows:
   container stdout to Cloud Logging by default. Setting `TELEMETRY=false` on
   a deploy mutes the beacons entirely.
 
-Region is `us-east1` throughout, matching `pipeline/submit.py`. Keep Artifact
-Registry, Vertex AI, the buckets and the cluster together.
+Region is `us-east1` throughout. Keep Artifact Registry, the buckets, the
+retraining jobs and the cluster together.
 
 ## One-time setup
 
+The project's infrastructure is code: [`infra/`](../infra/README.md) (Pulumi)
+creates the Artifact Registry repo, the **public-read** models bucket with
+CORS so browsers may fetch from it, the private results and datasets buckets,
+the retraining pipeline, the service accounts and the **GKE Autopilot
+cluster** `gaze` (several minutes on the first `pulumi up`). Follow its
+README, then:
+
 ```bash
 export PROJECT=<your-project-id>
-deploy/setup-gcp.sh
 export MODELS_BUCKET=$PROJECT-gaze-models REGION=us-east1
 ```
 
-This will create
-* the Artifact Registry repo, 
-* a **public-read** bucket for published models,
-* write access to that bucket for Vertex AI's service account, and
-* a **GKE Autopilot cluster** named `gaze` (takes several minutes on first run)
+`deploy/setup-gcp.sh` did part of this by hand before Pulumi. It is kept for
+reference only; don't run it against a Pulumi-managed project.
+
+Only models go in that bucket. **Never make the data bucket public:**
+GazeCapture's license forbids redistributing the dataset.
 
 ## Publish a model
 
 Each version lives at `models/<version>/gazenet.onnx` with its `metrics.json`,
 and is never overwritten.
 
-- **From the Vertex pipeline:** the pipeline's last step publishes the run it
-  trained and logs the resulting `MODEL_URL` (see `pipeline/README.md`).
+- **From the retraining pipeline:** a model that passes validation is
+  published automatically and `models/latest.json` points to it. Publishing is
+  not deploying: choose the production model with `deploy/promote-model.sh`,
+  then deploy its `MODEL_URL` (see [`infra/README.md`](../infra/README.md)).
 - **From `model/deploy.sh` (Cloud Run job):** the script ends by overwriting
   `models/latest/gazenet.onnx` in the models bucket.
 - **From a local training run:**
@@ -166,6 +174,13 @@ PROJECT=$PROJECT deploy/cleanup.sh
 Deletes the gaze namespace (pods, service, gateway and load balancer) and then
 the cluster.
 
+The cluster is managed by Pulumi, so also remove `cluster.build(...)` from
+[`infra/__main__.py`](../infra/__main__.py) and run `pulumi up` (it then sees
+the cluster is gone); otherwise the next `pulumi up` recreates it. Set
+`GKE_DEPLOY_ENABLED` to `false` first. Run `cleanup.sh` before `pulumi up`,
+not instead of it: deleting the namespace first is what releases the
+Gateway's load balancer, which would otherwise be orphaned and keep billing.
+
 The models, bucket, and Artifact Registry all are kept on purpose
 
 ## Running locally
@@ -179,7 +194,7 @@ the model bundled in the image (`git lfs pull` first). The same image honours
 
 Pull requests run CI only. On a push to `master` (including a merged PR),
 [CI](../.github/workflows/ci.yml) publishes the frontend image tagged with
-the full commit SHA after all five checks pass. With GKE enabled, the next
+the full commit SHA after all six checks pass. With GKE enabled, the next
 job deploys that exact image. It leaves Cloud Run and the race server alone.
 Frontend CD never starts training or changes `MODEL_URL`. To promote a model,
 update the published model URL through the cluster configuration separately.

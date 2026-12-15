@@ -85,7 +85,7 @@ gcloud storage ls "gs://$RESULTS_BUCKET/"
 
 # Publish where the UI's browser fetches the model from.
 if ! gcloud storage buckets describe "gs://$MODELS_BUCKET" --project "$PROJECT_ID" >/dev/null 2>&1; then
-  echo "missing gs://$MODELS_BUCKET (must be public with CORS); see deploy/setup-gcp.sh" >&2
+  echo "missing gs://$MODELS_BUCKET (must be public with CORS); create it with infra/ (Pulumi)" >&2
   exit 1
 fi
 

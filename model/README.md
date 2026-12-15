@@ -177,3 +177,29 @@ to it.
 `write_manifest` emits byte-identical JSON for identical input, so
 `sha256 data/MPIIFaceGaze/mpii_filtered.json` is a dataset snapshot ID. Record
 it alongside any reported result.
+
+## Automated retraining
+
+`pipeline.py` is the retraining pipeline the cloud runs (one subcommand per
+Cloud Run Job; the infrastructure, triggers and gate thresholds are described
+in [`infra/README.md`](../infra/README.md#automated-retraining)):
+
+```bash
+uv run pipeline.py preprocess --data-version latest      # build the cache for a data version
+uv run pipeline.py train --run-id <id> --mode smoke      # fine-tune, save the run to results
+uv run pipeline.py publish --run-id <id>                  # validate; publish if it passes
+```
+
+Every location is a folder (`--datasets-root`, `--cache-root`,
+`--results-root`, `--models-root`); in the cloud those are buckets mounted
+into the container, so the same commands run locally against local folders.
+
+| Module | Role |
+|---|---|
+| `src/pipeline/versions.py` | Dataset versions (`<dataset>/<version>.tar.gz`) and the cache key: data version plus a hash of `src/data`, so new data or changed preprocessing builds a new cache and nothing else does |
+| `src/pipeline/scoring.py` | Scores an exported ONNX with the browser's preprocessing and per-user calibration, the same procedure as `train.py`'s test pass |
+| `src/pipeline/gate.py` | The publish gate (error ceiling, no regression against production) and the browser contract check |
+| `src/pipeline/publish.py` | The models-bucket layout: immutable `<version>/` folders, `latest.json`, `production.json` |
+
+`train.py --max-train-samples N` trains on a fixed random subset, which the
+pipeline's smoke mode uses.

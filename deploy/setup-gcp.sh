@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+# SUPERSEDED by infra/ (Pulumi), which now creates all of this, including
+# the GKE cluster, and grants write access to the models bucket only to the
+# gaze-publish service account. Kept for reference; don't run it against a
+# Pulumi-managed project (it would re-grant the Compute Engine default account
+# write access).
+#
 # One-time setup of the GCP project for serving. Safe to re-run.
 #
 #   PROJECT=my-project deploy/setup-gcp.sh

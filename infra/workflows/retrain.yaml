@@ -1,0 +1,125 @@
+# Retrain, validate and publish the gaze model.
+#
+# Started two ways:
+#   - a new dataset archive in the datasets bucket (Eventarc storage event):
+#       <dataset>/<version>.tar.gz  -> trains on that version
+#   - GitHub Actions after a training-code change, or by hand:
+#       gcloud workflows run retrain --location us-east1 \
+#         --data '{"mode": "smoke", "git_sha": "abc1234"}'
+#     -> trains on the latest dataset version
+#
+# Each step is a Cloud Run Job running model/pipeline.py; this file only
+# decides the order and the arguments. It returns the gate's verdict.
+main:
+  params: [input]
+  steps:
+    - init:
+        assign:
+          - project: ${sys.get_env("GOOGLE_CLOUD_PROJECT_ID")}
+          - region: ${sys.get_env("GOOGLE_CLOUD_LOCATION")}
+          - jobs: ${"projects/" + project + "/locations/" + region + "/jobs/"}
+          - results_bucket: ${project + "-gaze-results"}
+          - dataset: "mpiifacegaze"
+          - version: "latest"
+          - mode: ${default(map.get(input, "mode"), "smoke")}
+          - git_sha: ${default(map.get(input, "git_sha"), "")}
+          - trigger: "manual"
+          - suffix: "manual"
+    - from_storage_event:
+        switch:
+          - condition: ${"data" in input and "name" in input.data}
+            steps:
+              - check_archive:
+                  switch:
+                    - condition: ${not text.match_regex(input.data.name, "^[a-z0-9_-]+/[A-Za-z0-9._-]+[.]tar[.]gz$")}
+                      return:
+                        status: "ignored"
+                        reason: '${"not a dataset archive " + input.data.name}'
+              - parse_archive:
+                  assign:
+                    - parts: ${text.split(input.data.name, "/")}
+                    - dataset: ${parts[0]}
+                    - version: ${text.replace_all(parts[1], ".tar.gz", "")}
+                    - trigger: ${"new data " + input.data.name}
+                    - suffix: "data"
+          - condition: ${git_sha != ""}
+            assign:
+              - trigger: ${"code " + git_sha}
+              - suffix: ${text.substring(git_sha, 0, 7)}
+    - one_run_at_a_time:
+        call: googleapis.workflowexecutions.v1.projects.locations.workflows.executions.list
+        args:
+          parent: ${"projects/" + project + "/locations/" + region + "/workflows/" + sys.get_env("GOOGLE_CLOUD_WORKFLOW_ID")}
+          filter: state="ACTIVE"
+        result: active
+    - skip_if_busy:
+        switch:
+          - condition: ${len(default(map.get(active, "executions"), [])) > 1}
+            return:
+              status: "skipped"
+              reason: "another retrain run is in progress"
+    - name_the_run:
+        assign:
+          - now: ${time.format(sys.now())}
+          - run_id: ${text.replace_all(text.replace_all(text.substring(now, 0, 19), "-", ""), ":", "") + "-" + suffix}
+    - log_start:
+        call: sys.log
+        args:
+          severity: INFO
+          json:
+            message: "retrain started"
+            run_id: ${run_id}
+            trigger: ${trigger}
+            dataset: ${dataset}
+            version: ${version}
+            mode: ${mode}
+    - preprocess:
+        call: googleapis.run.v2.projects.locations.jobs.run
+        args:
+          name: ${jobs + "gaze-preprocess"}
+          body:
+            overrides:
+              containerOverrides:
+                - args: ["--dataset", "${dataset}", "preprocess", "--data-version", "${version}"]
+          connector_params:
+            timeout: 21600
+    - train:
+        call: googleapis.run.v2.projects.locations.jobs.run
+        args:
+          name: ${jobs + "gaze-train"}
+          body:
+            overrides:
+              containerOverrides:
+                - args: ["--dataset", "${dataset}", "train", "--data-version", "${version}", "--run-id", "${run_id}", "--mode", "${mode}"]
+                  env:
+                    - name: GIT_SHA
+                      value: ${git_sha}
+          connector_params:
+            timeout: 86400
+    - validate_and_publish:
+        call: googleapis.run.v2.projects.locations.jobs.run
+        args:
+          name: ${jobs + "gaze-publish"}
+          body:
+            overrides:
+              containerOverrides:
+                - args: ["--dataset", "${dataset}", "publish", "--run-id", "${run_id}"]
+          connector_params:
+            timeout: 7200
+    - read_verdict:
+        call: googleapis.storage.v1.objects.get
+        args:
+          bucket: ${results_bucket}
+          object: ${text.url_encode("runs/" + run_id + "/validation.json")}
+          alt: media
+        result: validation
+    - done:
+        return:
+          run_id: ${run_id}
+          trigger: ${trigger}
+          data_version: ${validation.data_version}
+          status: ${validation.status}
+          reasons: ${validation.reasons}
+          candidate_error: ${validation.candidate_error}
+          production_error: ${validation.production_error}
+          production_version: ${validation.production_version}

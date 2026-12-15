@@ -27,7 +27,7 @@ RUN chmod 644 /app/models/landmarker.task
 
 COPY src/ ./src/
 COPY tests/ ./tests/
-COPY train.py ./
+COPY train.py pipeline.py ./
 
 ENV PYTHONUNBUFFERED=1
 

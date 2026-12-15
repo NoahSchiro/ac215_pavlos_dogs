@@ -1,0 +1,3 @@
+# Cloud Build uploads the same context Docker would see.
+#!include:.dockerignore
+.mypy_cache/

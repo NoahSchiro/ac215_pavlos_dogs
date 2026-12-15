@@ -1,0 +1,85 @@
+# Retrain when training or preprocessing code changes on master.
+#
+# Ships the new training code to the pipeline's Cloud Run Jobs and starts the
+# "retrain" Cloud Workflow (preprocess -> train -> validate -> publish).
+# Training costs money, so the job waits for a reviewer to approve it in the
+# "retrain" environment before anything reaches GCP. New dataset versions
+# start the same workflow from GCP directly (see infra/README.md).
+#
+# Repo variables used: GCP_PROJECT, GCP_REGION, WIF_PROVIDER, RETRAINER_SA.
+name: Retrain
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - model/src/**
+      - model/train.py
+      - model/pipeline.py
+      - model/pyproject.toml
+      - model/uv.lock
+      - model/Dockerfile
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "smoke: 1 epoch on a subset (minutes). full: the full training run (hours)"
+        type: choice
+        options: [smoke, full]
+        default: smoke
+
+# One retrain at a time; a newer push waits for the running one.
+concurrency:
+  group: retrain
+  cancel-in-progress: false
+
+jobs:
+  retrain:
+    name: Build training image and start retraining
+    runs-on: ubuntu-latest
+    environment: retrain
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      REGION: ${{ vars.GCP_REGION }}
+      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT }}/gaze/gaze-model:${{ github.sha }}
+      MODE: ${{ inputs.mode || 'smoke' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.RETRAINER_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Build and push the training image
+        run: |
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build --platform linux/amd64 -t "$IMAGE" ./model
+          docker push "$IMAGE"
+
+      - name: Point the pipeline jobs at the new image
+        run: |
+          for job in gaze-preprocess gaze-train gaze-publish; do
+            gcloud run jobs update "$job" --region "$REGION" --image "$IMAGE" --quiet
+          done
+
+      - name: Start the retrain workflow
+        run: |
+          execution=$(gcloud workflows execute retrain --location "$REGION" \
+            --data "{\"mode\": \"$MODE\", \"git_sha\": \"$GITHUB_SHA\"}" \
+            --format 'value(name)')
+          id="${execution##*/}"
+          url="https://console.cloud.google.com/workflows/workflow/$REGION/retrain/execution/$id?project=${{ vars.GCP_PROJECT }}"
+          {
+            echo "### Retraining started ($MODE)"
+            echo ""
+            echo "Image: \`$IMAGE\`"
+            echo ""
+            echo "Follow it in the [Cloud console]($url). The run publishes a new model"
+            echo "version only if it passes validation; promoting it to production is a"
+            echo "separate step (\`deploy/promote-model.sh\`)."
+          } >> "$GITHUB_STEP_SUMMARY"
