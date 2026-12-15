@@ -95,6 +95,15 @@ them all, so every past build is still available without rebuilding.
 - *Deploying an old build from source:* `git checkout <sha>` first — the
   script tags with the current short SHA, so the tag then matches the code.
 
+## Scaling
+
+Scaling is very simple:
+
+```bash
+kubectl -n gaze scale deployment/gaze-ui --replicas=2
+```
+![](./assets/kube_proof.png)
+
 ## Smoke test
 
 `deploy/smoke-test.sh` drives the production UI in headless Chrome, with the
