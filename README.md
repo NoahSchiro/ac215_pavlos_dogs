@@ -250,4 +250,4 @@ Published models are versioned and never overwritten. Promoting one to productio
 ## Links
 
 * **Video presentation**: https://www.youtube.com/watch?v=uYBXiTqTNws
-* **Blog post**: https://medium.com/@noahschiro_81378/look-ma-no-hands-a-look-into-hands-free-computer-input-mediums-45ad3200970e
+* **Blog post**: https://harvard-iacs.github.io/AC215-Projects/projects/ac215-fall-2026/gaze-maze/
